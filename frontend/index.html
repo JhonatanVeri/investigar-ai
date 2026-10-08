@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Investigar.ai</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="#" class="logo">
+    <img src="/static/inv_logo.png" alt="Investigar.ai"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <div class="logo-fallback" style="display:none">I</div>
+    <span class="logo-name">Investigar.ai</span>
+  </a>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('chat')"       id="nav-chat">      <div class="tab-dot"></div> Chat</button>
+    <button class="nav-tab"        onclick="switchTab('deepsearch')" id="nav-deepsearch"><div class="tab-dot"></div> Deep Search</button>
+    <button class="nav-tab"        onclick="switchTab('agente')"     id="nav-agente">    <div class="tab-dot"></div> Agente</button>
+    <button class="nav-tab"        onclick="switchTab('arxiv')"      id="nav-arxiv">     <div class="tab-dot"></div> ArXiv</button>
+    <button class="nav-tab"        onclick="switchTab('citas')"      id="nav-citas">     <div class="tab-dot"></div> Citas</button>
+    <button class="nav-tab"        onclick="switchTab('hipotesis')"  id="nav-hipotesis"> <div class="tab-dot"></div> Hipótesis</button>
+    <button class="nav-tab"        onclick="switchTab('redactar')"   id="nav-redactar">  <div class="tab-dot"></div> Redactar</button>
+  </div>
+  <div class="nav-right">
+    <button class="provider-badge offline" id="provider-badge" onclick="toggleProvider()" title="Haz clic para alternar entre Gemini y Groq">
+      <div class="dot"></div><span id="provider-text">Configurar</span>
+    </button>
+    <button class="btn-icon" onclick="openModal('config')" title="Configuración">⚙️</button>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div>
+        <div class="sidebar-title">Historial</div>
+        <div class="sidebar-sub" id="sidebar-tab-label">Chat</div>
+      </div>
+      <button class="btn-new-chat" onclick="newSession()" title="Nueva sesión">+</button>
+    </div>
+    <div class="sidebar-search">
+      <input type="text" placeholder="Buscar sesiones..." id="session-search" oninput="filterSessions()">
+    </div>
+    <div class="sidebar-sessions" id="sidebar-sessions">
+      <div class="sidebar-empty">No hay sesiones aún.<br>Empieza una conversación.</div>
+    </div>
+  </aside>
+
+  <main class="main" id="main-area">
+
+    <!-- CHAT -->
+    <div id="tab-chat" class="tab-panel" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">💬
+          <span id="chat-session-title" contenteditable="true" class="chat-title-edit"
+            onblur="updateSessionTitle()"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">Nueva conversación</span>
+        </div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="copyAll('chat')">📋 Copiar</button>
+          <button class="btn-header-action" onclick="exportTXT('chat')">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearChat()">🗑 Limpiar</button>
+        </div>
+      </div>
+      <div class="model-row">
+        <span class="model-label">Modelo:</span>
+        <button class="model-chip active" onclick="setModel(this,'gemini-flash-latest')">Flash ⚡</button>
+        <button class="model-chip"        onclick="setModel(this,'gemini-3.8-flash')">3.8 Flash 🧠</button>
+        <button class="model-chip"        onclick="setModel(this,'gemini-pro-latest')">Pro 🚀</button>
+        <span class="model-free">✓ Gratuito</span>
+      </div>
+      <div class="messages" id="msgs-chat">
+        <div class="empty-state" id="chat-empty">
+          <div class="empty-icon">💬</div>
+          <div class="empty-title">¿En qué investigamos hoy?</div>
+          <div class="empty-sub">Haz una pregunta, sube un PDF o activa Web Search.</div>
+          <div class="suggestion-chips">
+            <button class="suggestion-chip" onclick="quickSend('chat','¿Cuáles son las tendencias actuales en sistemas distribuidos?')">Tendencias distribuidos</button>
+            <button class="suggestion-chip" onclick="quickSend('chat','Explícame qué es el aprendizaje federado')">Aprendizaje federado</button>
+            <button class="suggestion-chip" onclick="quickSend('chat','Dame un roadmap para deep learning desde cero')">Roadmap Deep Learning</button>
+          </div>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-box">
+          <div id="pdf-chip-chat"></div>
+          <textarea id="input-chat" placeholder="Escribe tu pregunta de investigación..." rows="1"
+            oninput="autoResize(this)" onkeydown="handleKey(event,'chat')"></textarea>
+          <div class="input-toolbar">
+            <button class="tool-btn" onclick="triggerPDF('chat')">📎 PDF</button>
+            <button class="tool-btn" id="websearch-chat" onclick="toggleSearch('chat')">🔍 Web Search</button>
+            <select class="mode-select" id="mode-chat" title="Modo de investigación" aria-label="Modo de investigación">
+              <option value="general">🔬 General</option>
+              <option value="sistemas">💻 Ing. Sistemas</option>
+              <option value="medicina">🏥 Medicina</option>
+              <option value="fisica">⚗️ Física</option>
+              <option value="social">📊 Social</option>
+            </select>
+            <button class="send-btn" id="btn-chat" onclick="sendMessage('chat')">↑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEEP SEARCH -->
+    <div id="tab-deepsearch" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">🔍 Deep Search — Grounding con Google</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="exportDeepSearch()">↓ Exportar</button>
+        </div>
+      </div>
+      <div class="panel-content">
+        <div class="panel-search-row">
+          <input type="text" id="gemini-query" placeholder="Ej: últimos avances en LLMs para bioinformática..."
+            onkeydown="if(event.key==='Enter')runGeminiSearch()">
+          <button class="btn-search" id="btn-gemini-search" onclick="runGeminiSearch()">✦ Buscar</button>
+        </div>
+        <div class="filter-chips">
+          <button class="filter-chip active" onclick="setGeminiMode(this,'research')">🔬 Investigación</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'news')">📰 Noticias</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'papers')">📄 Papers</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'synthesis')">🧠 Síntesis</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'compare')">⚖️ Comparar</button>
+        </div>
+        <div id="deepsearch-results">
+          <div class="empty-state">
+            <div class="empty-icon">🌐</div>
+            <div class="empty-title">Búsqueda en tiempo real</div>
+            <div class="empty-sub">Gemini consultará Google Search para traerte información actualizada con fuentes citables.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AGENTE -->
+    <div id="tab-agente" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">🤖 Agente de Investigación</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="exportTXT('agente')">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('agente')">🗑 Limpiar</button>
+        </div>
+      </div>
+      <div class="messages" id="msgs-agente">
+        <div class="empty-state">
+          <div class="empty-icon">🤖</div>
+          <div class="empty-title">Investigación autónoma en 5 pasos</div>
+          <div class="empty-sub">El agente analiza, busca en la web, identifica vacíos, genera hipótesis y redacta un reporte ejecutivo.</div>
+          <div class="suggestion-chips">
+            <button class="suggestion-chip" onclick="quickRunAgent('Investiga el estado del arte en federated learning para IoT')">Federated learning IoT</button>
+            <button class="suggestion-chip" onclick="quickRunAgent('Analiza LLMs aplicados a programación')">LLMs en programación</button>
+          </div>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-box">
+          <div id="pdf-chip-agente"></div>
+          <textarea id="input-agente" placeholder="Define tu objetivo de investigación..." rows="1"
+            oninput="autoResize(this)"
+            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runAgent()}"></textarea>
+          <div class="input-toolbar">
+            <button class="tool-btn" onclick="triggerPDF('agente')">📎 PDF</button>
+            <span style="font-size:12px;color:var(--gray-400);margin-left:4px">✦ Búsqueda web automática</span>
+            <button class="send-btn" id="btn-agente" onclick="runAgent()">▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARXIV -->
+    <div id="tab-arxiv" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header"><div class="chat-title">📄 ArXiv Papers</div></div>
+      <div class="panel-content">
+        <div class="panel-search-row">
+          <input type="text" id="arxiv-query" placeholder="Buscar papers: federated learning, transformers..."
+            onkeydown="if(event.key==='Enter')searchArxiv()">
+          <button class="btn-search" onclick="searchArxiv()">🔍 Buscar</button>
+        </div>
+        <div class="filter-chips" id="arxiv-filters">
+          <button class="filter-chip active" onclick="setArxivCat(this,'all')">Todas</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'cs.AI')">cs.AI</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'cs.LG')">cs.LG</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'cs.CR')">cs.CR</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'cs.DC')">cs.DC</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'cs.NE')">cs.NE</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'stat.ML')">stat.ML</button>
+          <button class="filter-chip" onclick="setArxivCat(this,'q-bio')">q-bio</button>
+        </div>
+        <div id="arxiv-results">
+          <div class="empty-state">
+            <div class="empty-icon">📄</div>
+            <div class="empty-title">Busca en ArXiv</div>
+            <div class="empty-sub">Acceso a millones de papers científicos en tiempo real.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CITAS -->
+    <div id="tab-citas" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">📎 Citas APA / IEEE</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="copyAllCitations('apa')">⎘ Copiar APA</button>
+          <button class="btn-header-action" onclick="copyAllCitations('ieee')">⎘ Copiar IEEE</button>
+          <button class="btn-header-action" onclick="exportCitationsTXT()">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearCitationsAll()">🗑 Limpiar</button>
+        </div>
+      </div>
+      <div class="panel-content">
+        <div class="input-box" style="margin-bottom:0">
+          <textarea id="input-manual-cite" placeholder="Pega información de un paper para generar cita APA/IEEE con IA..."
+            rows="2" oninput="autoResize(this)" style="padding:14px 16px"></textarea>
+          <div class="input-toolbar">
+            <span style="font-size:12px;color:var(--gray-400)">✦ Gemini generará la cita</span>
+            <button class="send-btn" onclick="generateManualCitation()">✦</button>
+          </div>
+        </div>
+        <div id="citations-list">
+          <div class="empty-state">
+            <div class="empty-icon">📎</div>
+            <div class="empty-title">Sin citas guardadas</div>
+            <div class="empty-sub">Busca papers en ArXiv y haz clic en "Citar", o pega información arriba.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HIPÓTESIS -->
+    <div id="tab-hipotesis" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">💡 Generador de Hipótesis</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="exportTXT('hipotesis')">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('hipotesis')">🗑 Limpiar</button>
+        </div>
+      </div>
+      <div class="messages" id="msgs-hipotesis">
+        <div class="empty-state">
+          <div class="empty-icon">💡</div>
+          <div class="empty-title">Hipótesis formales con IA</div>
+          <div class="empty-sub">Describe tu área y generaré H1, H2, H3 con variables y diseños metodológicos.</div>
+          <div class="suggestion-chips">
+            <button class="suggestion-chip" onclick="quickSend('hipotesis','Impacto de IA generativa en calidad del código')">IA y código</button>
+            <button class="suggestion-chip" onclick="quickSend('hipotesis','LLMs vs métodos clásicos en NLP bajo recurso')">LLMs vs clásicos</button>
+          </div>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-box">
+          <textarea id="input-hipotesis" placeholder="Describe tu área u observación..." rows="1"
+            oninput="autoResize(this)" onkeydown="handleKey(event,'hipotesis')"></textarea>
+          <div class="input-toolbar">
+            <button class="send-btn" id="btn-hipotesis" onclick="sendMessage('hipotesis')">💡</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDACTAR -->
+    <div id="tab-redactar" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">✏️ Redacción Académica</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="exportTXT('redactar')">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('redactar')">🗑 Limpiar</button>
+        </div>
+      </div>
+      <div class="messages" id="msgs-redactar">
+        <div class="empty-state">
+          <div class="empty-icon">✏️</div>
+          <div class="empty-title">Redacción científica APA 7 / IEEE</div>
+          <div class="empty-sub">Introducciones, metodologías, abstracts, conclusiones con rigor académico.</div>
+          <div class="suggestion-chips">
+            <button class="suggestion-chip" onclick="quickSend('redactar','Introducción sobre optimización con búsqueda bayesiana')">Introducción bayesiana</button>
+            <button class="suggestion-chip" onclick="quickSend('redactar','Abstract para ciberseguridad en redes OT/IT')">Abstract ciberseguridad</button>
+          </div>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-box">
+          <textarea id="input-redactar" placeholder="Sección + descripción del paper..." rows="1"
+            oninput="autoResize(this)" onkeydown="handleKey(event,'redactar')"></textarea>
+          <div class="input-toolbar">
+            <button class="send-btn" id="btn-redactar" onclick="sendMessage('redactar')">✏️</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- CONFIG MODAL -->
+<div class="overlay" id="modal-config">
+  <div class="modal">
+    <div class="modal-title">🔑 API Keys</div>
+    <div class="modal-sub">Cargadas automáticamente desde <code style="font-size:11px;background:var(--gray-100);padding:2px 5px;border-radius:4px">.env</code>. También puedes sobreescribirlas aquí.</div>
+    <label class="modal-label">✦ Gemini (principal) — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--green-dark)">aistudio.google.com</a></label>
+    <input type="password" class="modal-input" id="modal-gemini-key" placeholder="AIzaSy...">
+    <label class="modal-label">⚡ Groq (respaldo automático) — <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color:#92400e">console.groq.com</a></label>
+    <input type="password" class="modal-input" id="modal-groq-key" placeholder="gsk_...">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('config')">Cancelar</button>
+      <button class="btn-save" onclick="saveKeys()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CITE MODAL -->
+<div class="overlay" id="modal-cite">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-title">📎 Citar paper</div>
+    <div class="cite-tabs">
+      <button class="cite-tab-btn active" onclick="showCiteFormat('apa',this)">APA</button>
+      <button class="cite-tab-btn" onclick="showCiteFormat('ieee',this)">IEEE</button>
+    </div>
+    <div id="cite-box-apa" class="citation-format"></div>
+    <div id="cite-box-ieee" class="citation-format" style="display:none"></div>
+    <div class="modal-btns" style="justify-content:space-between">
+      <button class="btn-cancel" onclick="saveCitation()">💾 Guardar</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn-cancel" onclick="copyCiteModal()">⎘ Copiar</button>
+        <button class="btn-save" onclick="closeModal('cite')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="pdf-input-chat"   accept=".pdf" style="display:none" onchange="handlePDF(event,'chat')">
+<input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
+<div class="toast" id="toast"></div>
+
+<script src="/static/app.js?v=3.1"></script>
+</body>
+</html>
