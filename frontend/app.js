@@ -1,0 +1,1140 @@
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let geminiKey = '', groqKey = '';
+let currentModel = 'gemini-flash-latest';
+let activeProvider = 'gemini';
+let currentTab = 'chat';
+let currentSessionId = null;
+let sessions = [];
+let histories = { chat: [], deepsearch: [], agente: [], arxiv: [], citas: [], hipotesis: [], redactar: [] };
+let pdfData = {};
+let savedCitations = [];
+let currentArxivCat = 'all';
+let currentCiteData = null;
+let currentCiteFormat = 'apa';
+let geminiMode = 'research';
+let webSearchEnabled = { chat: false };
+const GROQ_MODELS = [
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b'
+];
+let groqModelIndex = 0;
+let lastDeepSearchResult = null;
+let arxivCache = {};
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+async function init() {
+  await loadKeys();
+  await loadSessions();
+  await loadCitations();
+}
+init();
+
+// ── KEYS ──────────────────────────────────────────────────────────────────────
+async function loadKeys() {
+  try {
+    const r = await fetch('/config', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const c = await r.json();
+      geminiKey = c.geminiKey || '';
+      groqKey = c.groqKey || '';
+    }
+  } catch {
+    geminiKey = sessionStorage.getItem('ra_gk') || '';
+    groqKey   = sessionStorage.getItem('ra_grk') || '';
+  }
+  updateBadge();
+  if (!geminiKey && !groqKey) setTimeout(() => openModal('config'), 800);
+}
+
+function updateBadge() {
+  const b = document.getElementById('provider-badge');
+  const t = document.getElementById('provider-text');
+  if (!b || !t) return;
+  if (!geminiKey && !groqKey) {
+    b.className = 'provider-badge offline';
+    t.textContent = 'Configurar';
+  } else if (activeProvider === 'groq' && groqKey) {
+    b.className = 'provider-badge groq-mode';
+    t.textContent = 'Groq ⚡';
+  } else if (activeProvider === 'gemini' && geminiKey) {
+    b.className = 'provider-badge';
+    t.textContent = 'Gemini ✓';
+  } else if (groqKey) {
+    activeProvider = 'groq';
+    b.className = 'provider-badge groq-mode';
+    t.textContent = 'Groq ⚡';
+  } else {
+    activeProvider = 'gemini';
+    b.className = 'provider-badge';
+    t.textContent = 'Gemini ✓';
+  }
+}
+
+function toggleProvider() {
+  if (!geminiKey && !groqKey) {
+    openModal('config');
+    return;
+  }
+  if (activeProvider === 'gemini') {
+    if (groqKey) {
+      activeProvider = 'groq';
+      toast('⚡ Cambiado a Groq (ultra rápido)');
+    } else {
+      toast('Configura tu GROQ_API_KEY para alternar a Groq');
+      openModal('config');
+    }
+  } else {
+    if (geminiKey) {
+      activeProvider = 'gemini';
+      toast('✦ Cambiado a Google Gemini');
+    } else {
+      toast('Configura tu GEMINI_API_KEY para alternar a Gemini');
+      openModal('config');
+    }
+  }
+  updateBadge();
+}
+
+function openModal(id) {
+  if (id === 'config') {
+    const gemInput = document.getElementById('modal-gemini-key');
+    const groqInput = document.getElementById('modal-groq-key');
+    if (gemInput) gemInput.value = geminiKey;
+    if (groqInput) groqInput.value = groqKey;
+  }
+  const modal = document.getElementById('modal-' + id);
+  if (modal) modal.classList.add('open');
+}
+
+function closeModal(id) {
+  const modal = document.getElementById('modal-' + id);
+  if (modal) modal.classList.remove('open');
+}
+
+function saveKeys() {
+  geminiKey = document.getElementById('modal-gemini-key').value.trim();
+  groqKey   = document.getElementById('modal-groq-key').value.trim();
+  sessionStorage.setItem('ra_gk', geminiKey);
+  sessionStorage.setItem('ra_grk', groqKey);
+  activeProvider = geminiKey ? 'gemini' : 'groq';
+  updateBadge();
+  closeModal('config');
+  toast('✓ API Keys guardadas');
+}
+
+// ── SESSIONS (REST API) ───────────────────────────────────────────────────────
+async function loadSessions() {
+  try {
+    const r = await fetch('/api/sessions/', { signal: AbortSignal.timeout(3000) });
+    if (r.ok) sessions = await r.json();
+  } catch { sessions = []; }
+  renderSessions();
+}
+
+async function loadCitations() {
+  try {
+    const r = await fetch('/api/citations', { signal: AbortSignal.timeout(3000) });
+    if (r.ok) savedCitations = await r.json();
+  } catch { savedCitations = []; }
+  renderCitations();
+}
+
+async function apiCreateSession(tab, title) {
+  const r = await fetch('/api/sessions/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tab, title })
+  });
+  if (!r.ok) throw new Error(`Error creando sesión: ${r.status}`);
+  return (await r.json()).id;
+}
+
+async function apiAddMessage(sessionId, role, content) {
+  try {
+    await fetch(`/api/sessions/${sessionId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role, content, provider: activeProvider })
+    });
+  } catch (e) {
+    console.warn('apiAddMessage failed:', e.message);
+  }
+}
+
+async function apiUpdateSession(sessionId, title) {
+  try {
+    const r = await fetch(`/api/sessions/${sessionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title })
+    });
+    if (r.ok) {
+      const s = sessions.find(x => x.id === sessionId);
+      if (s) s.title = title;
+    }
+  } catch (e) {
+    console.warn('apiUpdateSession failed:', e.message);
+  }
+}
+
+async function apiDeleteSession(sessionId) {
+  try { await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' }); } catch {}
+}
+
+async function apiSaveCitation(data) {
+  try {
+    const r = await fetch('/api/citations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (r.ok) return await r.json();
+  } catch {}
+  return { ...data, id: Date.now() };
+}
+
+async function apiDeleteCitation(id) {
+  try { await fetch(`/api/citations/${id}`, { method: 'DELETE' }); } catch {}
+}
+
+async function apiClearCitations() {
+  try { await fetch('/api/citations', { method: 'DELETE' }); } catch {}
+}
+
+function newSession() {
+  currentSessionId = null;
+  histories[currentTab] = [];
+  const titleEl = document.getElementById('chat-session-title');
+  if (titleEl) titleEl.textContent = 'Nueva conversación';
+  clearMsgsDOM(currentTab);
+  showEmptyState(currentTab);
+  toast('Nueva sesión');
+}
+
+function renderSessions() {
+  const container = document.getElementById('sidebar-sessions');
+  if (!container) return;
+  const tabSessions = sessions.filter(s => (s.tab || 'chat') === currentTab);
+  if (!tabSessions.length) {
+    container.innerHTML = '<div class="sidebar-empty">No hay sesiones.<br>Empieza una conversación.</div>';
+    return;
+  }
+  const icons = { chat: '💬', deepsearch: '🔍', agente: '🤖', arxiv: '📄', citas: '📎', hipotesis: '💡', redactar: '✏️' };
+  container.innerHTML = tabSessions.map(s => `
+    <div class="session-item ${s.id === currentSessionId ? 'active' : ''}" onclick="restoreSession(${s.id})">
+      <div class="session-icon">${icons[s.tab || 'chat'] || '💬'}</div>
+      <div class="session-text">
+        <div class="session-name">${escapeHtml(s.title || 'Sesión')}</div>
+        <div class="session-meta">${s.updated_at ? new Date(s.updated_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
+      </div>
+      <button class="session-delete" onclick="deleteSession(event,${s.id})" title="Eliminar sesión">✕</button>
+    </div>`).join('');
+}
+
+function filterSessions() {
+  const q = (document.getElementById('session-search')?.value || '').toLowerCase();
+  document.querySelectorAll('.session-item').forEach(el => {
+    const nameEl = el.querySelector('.session-name');
+    el.style.display = (nameEl && nameEl.textContent.toLowerCase().includes(q)) ? '' : 'none';
+  });
+}
+
+async function restoreSession(id) {
+  const s = sessions.find(x => x.id === id);
+  if (!s) return;
+  currentSessionId = id;
+  const tab = s.tab || 'chat';
+  switchTab(tab);
+  try {
+    const r = await fetch(`/api/sessions/${id}/messages`);
+    if (r.ok) {
+      const msgs = await r.json();
+      histories[tab] = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
+      clearMsgsDOM(tab);
+      if (msgs.length > 0) {
+        hideEmptyState(tab);
+      } else {
+        showEmptyState(tab);
+      }
+      msgs.forEach(m => {
+        if (m.role !== 'system') {
+          appendMsg(tab, m.role === 'user' ? 'user' : 'ai', m.content, true);
+        }
+      });
+    }
+  } catch (e) {
+    console.warn('restoreSession failed:', e.message);
+  }
+  if (tab === 'chat') {
+    const titleEl = document.getElementById('chat-session-title');
+    if (titleEl) titleEl.textContent = s.title || 'Sesión';
+  }
+  renderSessions();
+  toast('Sesión restaurada');
+}
+
+async function deleteSession(e, id) {
+  e.stopPropagation();
+  await apiDeleteSession(id);
+  sessions = sessions.filter(s => s.id !== id);
+  if (currentSessionId === id) {
+    currentSessionId = null;
+    histories[currentTab] = [];
+    clearMsgsDOM(currentTab);
+    showEmptyState(currentTab);
+  }
+  renderSessions();
+  toast('Sesión eliminada');
+}
+
+async function updateSessionTitle() {
+  const titleEl = document.getElementById('chat-session-title');
+  if (!titleEl) return;
+  const title = titleEl.textContent.trim() || 'Nueva conversación';
+  if (currentSessionId) await apiUpdateSession(currentSessionId, title);
+  const s = sessions.find(x => x.id === currentSessionId);
+  if (s) { s.title = title; renderSessions(); }
+}
+
+async function saveCurrentSession(tab, userMsg) {
+  const title = userMsg.substring(0, 48) + (userMsg.length > 48 ? '...' : '');
+  if (!currentSessionId) {
+    try {
+      currentSessionId = await apiCreateSession(tab, title);
+      const newSess = { id: currentSessionId, tab, title, updated_at: new Date().toISOString(), messages: [] };
+      sessions.unshift(newSess);
+      if (tab === 'chat') {
+        const titleEl = document.getElementById('chat-session-title');
+        if (titleEl) titleEl.textContent = title;
+      }
+      renderSessions();
+    } catch (e) {
+      toast('⚠️ No se pudo guardar la sesión en base de datos');
+      return false;
+    }
+  }
+  return true;
+}
+
+// ── AI API ────────────────────────────────────────────────────────────────────
+async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false) {
+  if (activeProvider === 'groq' && groqKey) {
+    return await _callGroq(systemPrompt, messages);
+  }
+
+  if (geminiKey) {
+    try {
+      const r = await _callGemini(systemPrompt, messages, pdfBase64, useSearch);
+      activeProvider = 'gemini';
+      updateBadge();
+      return r;
+    } catch (err) {
+      console.warn('Gemini no disponible:', err.message);
+      if (groqKey) {
+        toast('⚡ Gemini saturado (503) → Usando Groq automáticamente');
+        activeProvider = 'groq';
+        updateBadge();
+        return await _callGroq(systemPrompt, messages);
+      }
+      throw err;
+    }
+  } else if (groqKey) {
+    activeProvider = 'groq';
+    updateBadge();
+    return await _callGroq(systemPrompt, messages);
+  } else {
+    openModal('config');
+    throw new Error('Configura al menos una API Key (Gemini o Groq)');
+  }
+}
+
+async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
+  const contents = messages.map((m, i) => {
+    const parts = [];
+    if (pdfBase64 && i === messages.length - 1 && m.role === 'user') {
+      parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
+    }
+    parts.push({ text: m.content });
+    return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+  });
+
+  const body = {
+    system_instruction: { parts: [{ text: systemPrompt }] },
+    contents,
+    generationConfig: { temperature: 0.7, maxOutputTokens: 4096 }
+  };
+  if (useSearch) body.tools = [{ google_search: {} }];
+
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${geminiKey}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  );
+
+  let d = {};
+  try {
+    d = await r.json();
+  } catch (parseErr) {
+    d = { error: { message: `Servidor de Gemini ocupado (${r.status} ${r.statusText || 'High Demand'})` } };
+  }
+
+  if (!r.ok) {
+    const errorMsg = d.error?.message || r.statusText || `Código ${r.status}`;
+    throw new Error(`${r.status}: ${errorMsg}`);
+  }
+
+  const candidate = d.candidates?.[0];
+  let text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
+  if (!text && candidate?.finishReason) {
+    if (candidate.finishReason === 'SAFETY') {
+      text = '⚠️ La respuesta fue restringida por las políticas de seguridad del modelo.';
+    } else {
+      text = `[Sin respuesta del modelo - Estado: ${candidate.finishReason}]`;
+    }
+  }
+
+  const sources = (candidate?.groundingMetadata?.groundingChunks || [])
+    .filter(c => c.web?.uri)
+    .map(c => ({ uri: c.web.uri, title: c.web.title || c.web.uri }));
+
+  return { text, sources };
+}
+
+async function _callGroq(systemPrompt, messages) {
+  let lastErr = null;
+  for (let i = 0; i < GROQ_MODELS.length; i++) {
+    const model = GROQ_MODELS[(groqModelIndex + i) % GROQ_MODELS.length];
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${groqKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
+          ],
+          temperature: 0.7,
+          max_tokens: 4096
+        })
+      });
+      const d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+      groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
+      return { text: d.choices?.[0]?.message?.content || '', sources: [] };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('No se pudo conectar con los modelos de Groq');
+}
+
+// ── SYSTEM PROMPTS ────────────────────────────────────────────────────────────
+const SP = {
+  chat: {
+    general:   'Eres un asistente experto en investigación científica. Responde en español con rigor. Usa markdown estructurado.',
+    sistemas:  'Experto en ingeniería de sistemas, arquitectura de software, sistemas distribuidos, ML y ciberseguridad. Rigor técnico. Markdown. Español.',
+    medicina:  'Asistente de investigación biomédica y ciencias de la salud. Rigor científico basado en evidencia. Markdown. Español.',
+    fisica:    'Experto en física, matemáticas y química analítica. Rigor formal. Markdown. Español.',
+    social:    'Experto en ciencias sociales, metodología cualitativa y cuantitativa. Rigor metodológico. Markdown. Español.'
+  },
+  hipotesis: 'Eres experto en metodología de la investigación científica. Genera hipótesis formales (H1, H2, H3), variables dependientes e independientes, indicadores y diseño experimental sugerido. Formato Markdown. Español.',
+  redactar:  'Eres redactor científico experto en normas APA 7 y estilo IEEE. Redacta con tono académico riguroso, conectores formales y estructura publicable. Markdown. Español.',
+  agente:    `Eres un agente de investigación autónomo de alto nivel. Realiza un análisis profundo y estructurado:\n\nPASO 1 — Análisis del problema y delimitación conceptual.\nPASO 2 — Estado del arte y literatura clave.\nPASO 3 — Análisis crítico, contradicciones y vacíos de conocimiento (research gaps).\nPASO 4 — 3 a 5 hipótesis científicas comprobables.\nPASO 5 — Reporte ejecutivo con propuesta metodológica y referencias formato APA.\n\nEstructura tu respuesta en Markdown limpio con tablas cuando aplique. Responde en español.`,
+  citas:     'Genera la cita bibliográfica exacta en los formatos solicitados:\nAPA:\n[cita completa formato APA 7]\nIEEE:\n[cita completa formato IEEE]\nResponde únicamente con este formato.',
+  deepsearch: {
+    research: q => `Busca y sintetiza información actualizada sobre "${q}". Incluye: 1) Estado actual, 2) Desarrollos recientes comprobados, 3) Grupos o referentes clave, 4) Tendencias y 5) Vacíos de investigación. Markdown. Español.`,
+    news:     q => `Noticias y avances recientes sobre "${q}". Sintetiza las novedades más destacadas con sus implicaciones. Markdown. Español.`,
+    papers:   q => `Publicaciones científicas y papers relevantes sobre "${q}". Menciona autores, enfoque y contribución. Markdown. Español.`,
+    synthesis:q => `Síntesis analítica profunda sobre "${q}". Compara perspectivas, enfoques metodológicos y consensos. Markdown. Español.`,
+    compare:  q => `Comparativa estructurada sobre "${q}". Presenta tabla comparativa con ventajas, limitaciones y casos de uso. Markdown. Español.`
+  }
+};
+
+// ── SEND MESSAGE ──────────────────────────────────────────────────────────────
+async function sendMessage(tab) {
+  const input = document.getElementById('input-' + tab);
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text && !pdfData[tab]) return;
+
+  const btn = document.getElementById('btn-' + tab);
+  if (btn) btn.disabled = true;
+  input.value = '';
+  autoResize(input);
+  hideEmptyState(tab);
+
+  const userText = text || `[PDF adjunto: ${pdfData[tab]?.name}]`;
+  appendMsg(tab, 'user', userText);
+
+  const saved = await saveCurrentSession(tab, userText);
+  if (!saved) {
+    if (btn) btn.disabled = false;
+    return;
+  }
+
+  if (!histories[tab]) histories[tab] = [];
+  histories[tab].push({ role: 'user', content: text || 'Por favor analiza el documento PDF adjunto.' });
+  await apiAddMessage(currentSessionId, 'user', userText);
+
+  const pdf = pdfData[tab];
+  removePDF(tab);
+  showTyping(tab);
+
+  try {
+    const sys = tab === 'chat'
+      ? (SP.chat[document.getElementById('mode-chat')?.value] || SP.chat.general)
+      : SP[tab];
+    const useSearch = webSearchEnabled[tab] || false;
+    const result = await callAI(sys, histories[tab], pdf?.base64, useSearch);
+    removeTyping(tab);
+
+    histories[tab].push({ role: 'assistant', content: result.text });
+    await apiAddMessage(currentSessionId, 'assistant', result.text);
+
+    const msgDiv = appendMsg(tab, 'ai', result.text, true);
+    if (result.sources?.length) addSources(msgDiv, result.sources);
+  } catch (e) {
+    removeTyping(tab);
+    appendMsg(tab, 'ai', `**Error al consultar IA:** ${e.message}`, true);
+  }
+
+  if (btn) btn.disabled = false;
+  input.focus();
+}
+
+async function runAgent() {
+  const input = document.getElementById('input-agente');
+  if (!input) return;
+  const objective = input.value.trim();
+  if (!objective) return;
+
+  const btn = document.getElementById('btn-agente');
+  if (btn) btn.disabled = true;
+  input.value = '';
+  autoResize(input);
+  hideEmptyState('agente');
+
+  appendMsg('agente', 'user', objective);
+  const saved = await saveCurrentSession('agente', objective);
+  if (!saved) {
+    if (btn) btn.disabled = false;
+    return;
+  }
+
+  if (!histories.agente) histories.agente = [];
+  histories.agente.push({ role: 'user', content: `OBJETIVO DE INVESTIGACIÓN: ${objective}` });
+  await apiAddMessage(currentSessionId, 'user', objective);
+
+  const steps = [
+    '✦ Consultando fuentes de información...',
+    'Analizando delimitación del objetivo...',
+    'Explorando estado del arte y papers...',
+    'Detectando vacíos y áreas de oportunidad...',
+    'Formulando hipótesis comprobables...',
+    'Redactando reporte de investigación...'
+  ];
+  const stepEls = steps.map(s => addAgentStep(s));
+
+  try {
+    const pdf = pdfData['agente'];
+    removePDF('agente');
+    const result = await callAI(SP.agente, histories.agente, pdf?.base64, true);
+
+    histories.agente.push({ role: 'assistant', content: result.text });
+    await apiAddMessage(currentSessionId, 'assistant', result.text);
+
+    stepEls.forEach(el => {
+      el.className = 'agent-step done';
+      el.innerHTML = '✓ ' + (el.dataset.text || '');
+    });
+
+    const msgDiv = appendMsg('agente', 'agent', result.text, true);
+    if (result.sources?.length) addSources(msgDiv, result.sources);
+  } catch (e) {
+    stepEls.forEach(el => { el.className = 'agent-step error'; });
+    appendMsg('agente', 'ai', `**Error en el agente:** ${e.message}`, true);
+  }
+
+  if (btn) btn.disabled = false;
+  input.focus();
+}
+
+// ── DEEP SEARCH ───────────────────────────────────────────────────────────────
+function setGeminiMode(btn, mode) {
+  document.querySelectorAll('#tab-deepsearch .filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  geminiMode = mode;
+}
+
+async function runGeminiSearch() {
+  const queryInput = document.getElementById('gemini-query');
+  const query = queryInput ? queryInput.value.trim() : '';
+  if (!query) return;
+
+  if (!geminiKey && !groqKey) {
+    openModal('config');
+    return;
+  }
+
+  const results = document.getElementById('deepsearch-results');
+  const btn = document.getElementById('btn-gemini-search');
+  if (btn) btn.disabled = true;
+
+  results.innerHTML = `<div class="empty-state"><div class="empty-icon spin">⟳</div><p style="color:var(--gray-500);font-size:14px">Consultando información actualizada...</p></div>`;
+
+  try {
+    const promptFn = SP.deepsearch[geminiMode] || SP.deepsearch.research;
+    const prompt = promptFn(query);
+    const result = await callAI(prompt, [{ role: 'user', content: query }], null, true);
+
+    lastDeepSearchResult = { query, text: result.text, sources: result.sources || [] };
+
+    let sourcesHtml = '';
+    if (result.sources?.length) {
+      sourcesHtml = `<div class="msg-sources" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">
+        <div class="msg-source-label">🌐 Fuentes (${result.sources.length})</div>
+        ${result.sources.map(s => `<a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${getDomain(s.uri)}</a>`).join('')}
+      </div>`;
+    }
+
+    results.innerHTML = `<div class="arxiv-card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:100px;background:var(--green-soft);color:var(--green-dark);border:1px solid var(--green-mid)">✦ ${activeProvider === 'gemini' ? currentModel : 'Groq'}</span>
+        <span style="font-size:11px;color:var(--gray-400)">${new Date().toLocaleDateString('es-CO')}</span>
+      </div>
+      <div class="arxiv-card-title">${escapeHtml(query)}</div>
+      <div style="font-size:13px;line-height:1.75;color:var(--gray-700);margin-top:8px">${renderMarkdown(result.text)}</div>
+      ${sourcesHtml}
+      <div class="arxiv-card-actions" style="margin-top:14px">
+        <button class="arxiv-btn green" onclick="sendLastDeepSearchToChat()">💬 Analizar en Chat</button>
+        <button class="arxiv-btn" onclick="copyLastDeepSearch()">⎘ Copiar</button>
+      </div>
+    </div>`;
+  } catch (e) {
+    results.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Error en la búsqueda</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
+  }
+
+  if (btn) btn.disabled = false;
+}
+
+function sendLastDeepSearchToChat() {
+  if (!lastDeepSearchResult) return;
+  switchTab('chat');
+  const chatInput = document.getElementById('input-chat');
+  if (chatInput) {
+    chatInput.value = `Analiza los siguientes hallazgos sobre "${lastDeepSearchResult.query}":\n\n${lastDeepSearchResult.text.substring(0, 1000)}`;
+    autoResize(chatInput);
+    sendMessage('chat');
+  }
+}
+
+function copyLastDeepSearch() {
+  if (!lastDeepSearchResult) return;
+  navigator.clipboard.writeText(lastDeepSearchResult.text).then(() => toast('¡Copiado!'));
+}
+
+// ── ARXIV ─────────────────────────────────────────────────────────────────────
+function setArxivCat(btn, cat) {
+  document.querySelectorAll('#arxiv-filters .filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentArxivCat = cat;
+}
+
+async function searchArxiv() {
+  const queryInput = document.getElementById('arxiv-query');
+  const query = queryInput ? queryInput.value.trim() : '';
+  if (!query) return;
+
+  const container = document.getElementById('arxiv-results');
+  container.innerHTML = '<div class="empty-state"><div class="empty-icon spin">⟳</div><p style="color:var(--gray-400);font-size:14px">Buscando en ArXiv...</p></div>';
+
+  try {
+    let searchUrl = `https://export.arxiv.org/api/query?search_query=`;
+    if (currentArxivCat !== 'all') {
+      searchUrl += `all:${encodeURIComponent(query)}+AND+cat:${encodeURIComponent(currentArxivCat)}`;
+    } else {
+      searchUrl += `all:${encodeURIComponent(query)}`;
+    }
+    searchUrl += `&start=0&max_results=10&sortBy=relevance&sortOrder=descending`;
+
+    const r = await fetch(searchUrl);
+    if (!r.ok) throw new Error(`ArXiv respondió con código ${r.status}`);
+
+    const xmlText = await r.text();
+    const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const entries = xml.querySelectorAll('entry');
+
+    if (!entries.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">Sin resultados</div><div class="empty-sub">Prueba con otros términos de búsqueda.</div></div>';
+      return;
+    }
+
+    arxivCache = {};
+    let cardsHtml = `<p style="font-size:12px;color:var(--gray-400);margin-bottom:12px">${entries.length} resultados para "${escapeHtml(query)}"</p>`;
+
+    Array.from(entries).forEach(e => {
+      const title     = e.querySelector('title')?.textContent?.trim().replace(/\s+/g, ' ') || 'Sin título';
+      const summary   = e.querySelector('summary')?.textContent?.trim().replace(/\s+/g, ' ') || '';
+      const published = e.querySelector('published')?.textContent?.substring(0, 10) || '';
+      const idRaw     = e.querySelector('id')?.textContent?.trim() || '';
+      const arxivId   = idRaw.includes('/abs/') ? idRaw.split('/abs/')[1] : idRaw.split('/').pop();
+      const authors   = Array.from(e.querySelectorAll('author name')).map(a => a.textContent.trim());
+      const authorStr = authors.length > 3 ? authors.slice(0, 3).join(', ') + ' et al.' : authors.join(', ') || 'Varios autores';
+      const year      = published.substring(0, 4) || new Date().getFullYear().toString();
+
+      arxivCache[arxivId] = {
+        title,
+        authors: authorStr,
+        authorList: authors,
+        year,
+        published,
+        summary,
+        arxivId,
+        link: `https://arxiv.org/abs/${arxivId}`
+      };
+
+      cardsHtml += `<div class="arxiv-card">
+        <div class="arxiv-card-title">${escapeHtml(title)}</div>
+        <div class="arxiv-card-meta"><span>👤 ${escapeHtml(authorStr)}</span><span>📅 ${published}</span></div>
+        <div class="arxiv-card-abstract">${escapeHtml(summary.length > 280 ? summary.substring(0, 280) + '...' : summary)}</div>
+        <div class="arxiv-card-actions">
+          <a href="https://arxiv.org/abs/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">🔗 Ver</button></a>
+          <a href="https://arxiv.org/pdf/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">📄 PDF</button></a>
+          <button class="arxiv-btn green" onclick="openCiteModalById('${arxivId}')">📎 Citar</button>
+          <button class="arxiv-btn primary" onclick="analyzeArxivById('${arxivId}')">✦ Analizar</button>
+        </div>
+      </div>`;
+    });
+
+    container.innerHTML = cardsHtml;
+  } catch (e) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
+  }
+}
+
+function analyzeArxivById(arxivId) {
+  const paper = arxivCache[arxivId];
+  if (!paper) return;
+  switchTab('chat');
+  const chatInput = document.getElementById('input-chat');
+  if (chatInput) {
+    chatInput.value = `Analiza este paper:\nTítulo: ${paper.title}\nAutores: ${paper.authors} (${paper.year})\nResumen: ${paper.summary}\n\nProporciona:\n1) Contribución principal\n2) Metodología empleada\n3) Fortalezas técnicas\n4) Limitaciones\n5) Relevancia para investigación actual`;
+    autoResize(chatInput);
+    sendMessage('chat');
+  }
+}
+
+// ── CITATIONS ─────────────────────────────────────────────────────────────────
+function formatAuthorAPA(a) {
+  const parts = a.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0];
+  const last = parts[parts.length - 1];
+  const inits = parts.slice(0, -1).map(n => n[0].toUpperCase() + '.').join(' ');
+  return `${last}, ${inits}`;
+}
+
+function formatAuthorIEEE(a) {
+  const parts = a.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0];
+  const last = parts[parts.length - 1];
+  const inits = parts.slice(0, -1).map(n => n[0].toUpperCase() + '.').join(' ');
+  return `${inits} ${last}`;
+}
+
+function openCiteModalById(arxivId) {
+  const paper = arxivCache[arxivId];
+  if (!paper) return;
+  currentCiteData = paper;
+
+  const { title, authorList, year } = paper;
+  const authors = authorList && authorList.length ? authorList : [paper.authors];
+
+  const apa = `${authors.map(formatAuthorAPA).join(', & ')} (${year}). ${title}. arXiv. https://arxiv.org/abs/${arxivId}`;
+  const ieee = `${authors.length <= 6 ? authors.map(formatAuthorIEEE).join(', ') : authors.slice(0, 6).map(formatAuthorIEEE).join(', ') + ' et al.'}, "${title}," arXiv:${arxivId}, ${year}.`;
+
+  currentCiteData._apa  = apa;
+  currentCiteData._ieee = ieee;
+
+  document.getElementById('cite-box-apa').textContent  = apa;
+  document.getElementById('cite-box-ieee').textContent = ieee;
+  showCiteFormat('apa', document.querySelector('.cite-tab-btn'));
+  openModal('cite');
+}
+
+function showCiteFormat(fmt, btn) {
+  currentCiteFormat = fmt;
+  document.querySelectorAll('.cite-tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const apaBox = document.getElementById('cite-box-apa');
+  const ieeeBox = document.getElementById('cite-box-ieee');
+  if (apaBox) apaBox.style.display = fmt === 'apa' ? 'block' : 'none';
+  if (ieeeBox) ieeeBox.style.display = fmt === 'ieee' ? 'block' : 'none';
+}
+
+function copyCiteModal() {
+  const el = document.getElementById(`cite-box-${currentCiteFormat}`);
+  if (el) {
+    navigator.clipboard.writeText(el.textContent).then(() => toast('¡Copiado!'));
+  }
+}
+
+async function saveCitation() {
+  if (!currentCiteData) return;
+  const data = {
+    title: currentCiteData.title,
+    apa: currentCiteData._apa,
+    ieee: currentCiteData._ieee,
+    arxiv_id: currentCiteData.arxivId || null
+  };
+  const saved = await apiSaveCitation(data);
+  savedCitations.unshift(saved);
+  renderCitations();
+  closeModal('cite');
+  toast('✓ Cita guardada');
+}
+
+function renderCitations() {
+  const list = document.getElementById('citations-list');
+  if (!list) return;
+  if (!savedCitations.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📎</div><div class="empty-title">Sin citas guardadas</div><div class="empty-sub">Busca en ArXiv y haz clic en "Citar", o genera una manualmente arriba.</div></div>';
+    return;
+  }
+  list.innerHTML = savedCitations.map(c => `
+    <div class="citation-card">
+      <div class="citation-card-title">${escapeHtml(c.title)}</div>
+      <div class="citation-label">APA</div>
+      <div class="citation-format">${escapeHtml(c.apa)}</div>
+      <div class="citation-label">IEEE</div>
+      <div class="citation-format">${escapeHtml(c.ieee)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'apa')">⎘ APA</button>
+        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'ieee')">⎘ IEEE</button>
+        <button class="arxiv-btn" style="margin-left:auto;color:#dc2626" onclick="deleteCitationById(${c.id})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function copyCitationById(id, fmt) {
+  const c = savedCitations.find(x => x.id === id);
+  if (!c || !c[fmt]) return;
+  navigator.clipboard.writeText(c[fmt]).then(() => toast(`✓ ${fmt.toUpperCase()} copiado`));
+}
+
+async function deleteCitationById(id) {
+  await apiDeleteCitation(id);
+  savedCitations = savedCitations.filter(c => c.id !== id);
+  renderCitations();
+  toast('Cita eliminada');
+}
+
+function copyAllCitations(fmt) {
+  if (!savedCitations.length) {
+    toast('No hay citas guardadas');
+    return;
+  }
+  navigator.clipboard.writeText(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`✓ Citas ${fmt.toUpperCase()} copiadas`));
+}
+
+function exportCitationsTXT() {
+  if (!savedCitations.length) {
+    toast('No hay citas para exportar');
+    return;
+  }
+  downloadFile('referencias.txt', ['=== APA ===\n', ...savedCitations.map((c, i) => `[${i + 1}] ${c.apa}`), '\n=== IEEE ===\n', ...savedCitations.map((c, i) => `[${i + 1}] ${c.ieee}`)].join('\n'));
+}
+
+async function clearCitationsAll() {
+  if (!savedCitations.length) return;
+  if (!confirm('¿Eliminar todas las citas guardadas?')) return;
+  await apiClearCitations();
+  savedCitations = [];
+  renderCitations();
+  toast('Todas las citas eliminadas');
+}
+
+async function generateManualCitation() {
+  const input = document.getElementById('input-manual-cite');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  input.disabled = true;
+  try {
+    const r = await callAI(SP.citas, [{ role: 'user', content: text }]);
+    const apaM  = r.text.match(/APA:\s*([\s\S]*?)(?=IEEE:|$)/i);
+    const ieeeM = r.text.match(/IEEE:\s*([\s\S]*?)$/i);
+    const data = {
+      title: text.substring(0, 60) + (text.length > 60 ? '...' : ''),
+      apa:   apaM  ? apaM[1].trim()  : r.text.trim(),
+      ieee:  ieeeM ? ieeeM[1].trim() : '',
+      arxiv_id: null
+    };
+    const saved = await apiSaveCitation(data);
+    savedCitations.unshift(saved);
+    renderCitations();
+    input.value = '';
+    autoResize(input);
+    toast('✓ Cita generada y guardada');
+  } catch (e) { toast('Error: ' + e.message); }
+  input.disabled = false;
+}
+
+// ── UI HELPERS ────────────────────────────────────────────────────────────────
+function renderMarkdown(text) {
+  if (!text) return '';
+  if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
+    return marked.parse(text);
+  }
+  return escapeHtml(text).replace(/\n/g, '<br>');
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function appendMsg(tab, role, textContent, isMarkdown = false) {
+  const container = document.getElementById('msgs-' + tab);
+  if (!container) return null;
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const icon   = role === 'agent' ? '🤖' : role === 'user' ? '👤' : '✦';
+  const bubble = isMarkdown ? renderMarkdown(textContent) : escapeHtml(textContent).replace(/\n/g, '<br>');
+  const providerTag = role !== 'user' ? `<span class="msg-provider-tag ${activeProvider === 'groq' ? 'groq' : ''}">${activeProvider}</span>` : '';
+  div.innerHTML = `<div class="msg-avatar">${icon}</div><div class="msg-content"><div class="msg-bubble">${bubble}</div><div class="msg-actions"><button class="msg-action-btn" onclick="copyBubble(this)">📋 Copiar</button>${providerTag}</div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  return div;
+}
+
+function addSources(msgDiv, sources) {
+  if (!msgDiv) return;
+  const bubble = msgDiv.querySelector('.msg-bubble');
+  if (!bubble) return;
+  const div = document.createElement('div');
+  div.className = 'msg-sources';
+  div.innerHTML = `<div class="msg-source-label">🌐 Fuentes (${sources.length})</div>${sources.map(s => `<a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${getDomain(s.uri)}</a>`).join('')}`;
+  bubble.appendChild(div);
+}
+
+function getDomain(url) {
+  try { return new URL(url).hostname.replace('www.', ''); } catch { return url.substring(0, 30); }
+}
+
+function addAgentStep(text) {
+  const c = document.getElementById('msgs-agente');
+  if (!c) return document.createElement('div');
+  const el = document.createElement('div');
+  el.className = 'agent-step running';
+  el.dataset.text = text;
+  el.innerHTML = `<span class="spin">⟳</span> ${escapeHtml(text)}`;
+  c.appendChild(el);
+  c.scrollTop = c.scrollHeight;
+  return el;
+}
+
+function showTyping(tab) {
+  const c = document.getElementById('msgs-' + tab);
+  if (!c) return;
+  const d = document.createElement('div');
+  d.className = 'msg ai';
+  d.id = 'typing-' + tab;
+  d.innerHTML = '<div class="msg-avatar">✦</div><div class="msg-content"><div class="msg-bubble"><div class="typing-dots"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div></div>';
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+function removeTyping(tab) {
+  document.getElementById('typing-' + tab)?.remove();
+}
+
+function copyBubble(btn) {
+  const bubble = btn.closest('.msg-content')?.querySelector('.msg-bubble');
+  if (!bubble) return;
+  navigator.clipboard.writeText(bubble.innerText).then(() => {
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1500);
+  }).catch(() => toast('No se pudo copiar'));
+}
+
+function hideEmptyState(tab) {
+  const el = tab === 'chat'
+    ? document.getElementById('chat-empty')
+    : document.querySelector(`#tab-${tab} .empty-state`);
+  if (el) el.style.display = 'none';
+}
+
+function showEmptyState(tab) {
+  const el = tab === 'chat'
+    ? document.getElementById('chat-empty')
+    : document.querySelector(`#tab-${tab} .empty-state`);
+  if (el) el.style.display = 'flex';
+}
+
+function clearMsgsDOM(tab) {
+  const c = document.getElementById('msgs-' + tab);
+  if (!c) return;
+  c.querySelectorAll('.msg, .agent-step').forEach(m => m.remove());
+}
+
+function clearMsgs(tab) {
+  clearMsgsDOM(tab);
+  histories[tab] = [];
+  showEmptyState(tab);
+}
+
+function clearChat() {
+  clearMsgs('chat');
+  currentSessionId = null;
+  const titleEl = document.getElementById('chat-session-title');
+  if (titleEl) titleEl.textContent = 'Nueva conversación';
+}
+
+function autoResize(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+function handleKey(e, tab) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage(tab);
+  }
+}
+
+function triggerPDF(tab) {
+  document.getElementById('pdf-input-' + tab)?.click();
+}
+
+function handlePDF(event, tab) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = e => {
+    pdfData[tab] = { base64: e.target.result.split(',')[1], name: file.name };
+    const chip = document.getElementById('pdf-chip-' + tab);
+    if (chip) chip.innerHTML = `<div class="pdf-chip">📄 ${escapeHtml(file.name)}<span class="pdf-chip-remove" onclick="removePDF('${tab}')">×</span></div>`;
+  };
+  r.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function removePDF(tab) {
+  delete pdfData[tab];
+  const c = document.getElementById('pdf-chip-' + tab);
+  if (c) c.innerHTML = '';
+}
+
+function toggleSearch(tab) {
+  webSearchEnabled[tab] = !webSearchEnabled[tab];
+  document.getElementById('websearch-' + tab)?.classList.toggle('active', webSearchEnabled[tab]);
+  toast(webSearchEnabled[tab] ? '🔍 Web Search activado' : 'Web Search desactivado');
+}
+
+function setModel(btn, model) {
+  document.querySelectorAll('.model-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentModel = model;
+  toast('Modelo: ' + model);
+}
+
+function quickSend(tab, text) {
+  switchTab(tab);
+  const input = document.getElementById('input-' + tab);
+  if (input) {
+    input.value = text;
+    sendMessage(tab);
+  }
+}
+
+function quickRunAgent(text) {
+  switchTab('agente');
+  const input = document.getElementById('input-agente');
+  if (input) {
+    input.value = text;
+    runAgent();
+  }
+}
+
+function exportDeepSearch() {
+  const card = document.querySelector('#deepsearch-results .arxiv-card');
+  if (!card) { toast('Sin resultados para exportar'); return; }
+  const clone = card.cloneNode(true);
+  clone.querySelector('.arxiv-card-actions')?.remove();
+  downloadFile(`investigar_deepsearch_${Date.now()}.txt`, clone.innerText);
+}
+
+function exportTXT(tab) {
+  const lines = [];
+  const container = document.getElementById('msgs-' + tab);
+  if (!container) return;
+  container.querySelectorAll('.msg').forEach(m => {
+    const text = m.querySelector('.msg-bubble')?.innerText || '';
+    lines.push((m.classList.contains('user') ? '[TÚ]\n' : '[AI]\n') + text + '\n');
+  });
+  if (!lines.length) {
+    toast('No hay mensajes para exportar');
+    return;
+  }
+  downloadFile(`investigar_${tab}_${Date.now()}.txt`, lines.join('\n' + '─'.repeat(50) + '\n\n'));
+}
+
+function copyAll(tab) {
+  const lines = [];
+  const container = document.getElementById('msgs-' + tab);
+  if (!container) return;
+  container.querySelectorAll('.msg').forEach(m => {
+    const text = m.querySelector('.msg-bubble')?.innerText || '';
+    lines.push((m.classList.contains('user') ? 'Tú: ' : 'AI: ') + text);
+  });
+  if (!lines.length) {
+    toast('No hay mensajes para copiar');
+    return;
+  }
+  navigator.clipboard.writeText(lines.join('\n\n')).then(() => toast('✓ Copiado al portapapeles'));
+}
+
+function downloadFile(name, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+  a.download = name;
+  a.click();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  const panel  = document.getElementById('tab-' + tab);
+  if (panel) panel.style.display = 'flex';
+  const navBtn = document.getElementById('nav-' + tab);
+  if (navBtn) navBtn.classList.add('active');
+  currentTab = tab;
+  const labelEl = document.getElementById('sidebar-tab-label');
+  if (labelEl) {
+    labelEl.textContent = {
+      chat: 'Chat', deepsearch: 'Deep Search', agente: 'Agente',
+      arxiv: 'ArXiv', citas: 'Citas', hipotesis: 'Hipótesis', redactar: 'Redactar'
+    }[tab] || 'Chat';
+  }
+  renderSessions();
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
