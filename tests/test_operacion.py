@@ -65,3 +65,19 @@ def test_cuenta_inicial_y_registro_cerrado_en_servidor(cliente, monkeypatch):
 def test_direccion_de_base_de_los_proveedores():
     s = Settings(database_url="postgres://u:p@h/db", _env_file=None)
     assert s.database_url == "postgresql+asyncpg://u:p@h/db"
+
+
+def test_copia_de_una_base_sin_actualizar(admin):
+    admin.post("/api/citations", json={"title": "vieja", "apa": "a", "ieee": "b"})
+
+    async def quitar(sentencia):
+        async with engine.begin() as c:
+            await c.execute(text(sentencia))
+
+    admin.portal.call(quitar, "ALTER TABLE citations DROP COLUMN project_id")
+    try:
+        fila = admin.portal.call(respaldo.volcar)["citations"][0]
+        assert fila["title"] == "vieja" and "project_id" not in fila
+    finally:
+        admin.portal.call(quitar, "ALTER TABLE citations ADD COLUMN project_id INTEGER "
+                                  "REFERENCES projects(id) ON DELETE SET NULL")
