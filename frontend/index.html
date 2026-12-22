@@ -3,37 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Investigar.ai</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <title>Investigar.ai · Universidad de Pamplona</title>
+  <link rel="icon" type="image/png" href="/static/unip_escudo.png">
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.0/lib/marked.umd.js" integrity="sha384-1aMAiqPR6Jpp2ovDW/Tqre8BoApCC6risqqjCOlv07CLlSNKnh+qFQAillZd53PA" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js" integrity="sha384-Zde7GXYEqivtf6MDEdlJYlSvFw8HvMuFNe97MxA/ZaALvsMNSB/+vUheqcIZyTlL" crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/unip.css?v=6">
 </head>
 <body>
 
-<nav class="topnav">
-  <a href="#" class="logo">
-    <img src="/static/inv_logo.png" alt="Investigar.ai"
-         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-    <div class="logo-fallback" style="display:none">I</div>
-    <span class="logo-name">Investigar.ai</span>
-  </a>
-  <div class="nav-tabs">
-    <button class="nav-tab active" onclick="switchTab('chat')"       id="nav-chat">      <div class="tab-dot"></div> Chat</button>
-    <button class="nav-tab"        onclick="switchTab('deepsearch')" id="nav-deepsearch"><div class="tab-dot"></div> Deep Search</button>
-    <button class="nav-tab"        onclick="switchTab('agente')"     id="nav-agente">    <div class="tab-dot"></div> Agente</button>
-    <button class="nav-tab"        onclick="switchTab('arxiv')"      id="nav-arxiv">     <div class="tab-dot"></div> ArXiv</button>
-    <button class="nav-tab"        onclick="switchTab('citas')"      id="nav-citas">     <div class="tab-dot"></div> Citas</button>
-    <button class="nav-tab"        onclick="switchTab('hipotesis')"  id="nav-hipotesis"> <div class="tab-dot"></div> Hipótesis</button>
-    <button class="nav-tab"        onclick="switchTab('redactar')"   id="nav-redactar">  <div class="tab-dot"></div> Redactar</button>
+<aside id="side">
+  <div class="brand">
+    <img src="/static/unip_escudo.png" alt="Escudo de la Universidad de Pamplona">
+    <div><b>Universidad<br>de Pamplona</b><small>Investigar.ai</small></div>
   </div>
+  <nav>
+      <button class="nav-tab" id="nav-inicio" title="Inicio" onclick="irA('inicio')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Inicio</span></button>
+      <div class="nav-grupo">Investigar</div>
+      <button class="nav-tab" id="nav-chat" title="Chat" onclick="irA('chat')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Chat</span></button>
+      <button class="nav-tab" id="nav-deepsearch" title="Deep Search" onclick="irA('deepsearch')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Deep Search</span></button>
+      <button class="nav-tab" id="nav-agente" title="Agente" onclick="irA('agente')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M2 13h3M19 13h3"/></svg><span>Agente</span></button>
+      <button class="nav-tab" id="nav-arxiv" title="ArXiv" onclick="irA('arxiv')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>ArXiv</span></button>
+      <div class="nav-grupo">Escribir</div>
+      <button class="nav-tab" id="nav-hipotesis" title="Hipótesis" onclick="irA('hipotesis')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.6 1 1.3 1 2.1h5c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hipótesis</span></button>
+      <button class="nav-tab" id="nav-redactar" title="Redactar" onclick="irA('redactar')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg><span>Redactar</span></button>
+      <button class="nav-tab" id="nav-citas" title="Citas" onclick="irA('citas')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14l-5-3-5 3V6a2 2 0 0 0-2-2z"/></svg><span>Citas</span></button>
+      <button class="nav-tab" id="nav-detector" title="Detector IA" onclick="irA('detector')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4"/></svg><span>Detector IA</span></button>
+      <div class="nav-grupo" id="grupo-admin" hidden>Administración</div>
+      <button class="nav-tab" id="nav-usuarios" title="Usuarios" onclick="irA('usuarios')" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><span>Usuarios</span></button>
+  </nav>
+  <div class="sfoot"><b>Universidad de Pamplona</b><span>Investigación académica</span></div>
+</aside>
+<div id="velo" onclick="cerrarMenu()"></div>
+
+<header class="topnav">
+  <button class="btn-icon" onclick="alternarMenu()" title="Menú" aria-label="Menú"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div class="titulo-sistema"><b>Asistente de Investigación Académica</b><small>Universidad de Pamplona</small></div>
   <div class="nav-right">
+    <button class="btn-header-action" id="btn-historial" onclick="alternarHistorial()">Historial</button>
     <button class="provider-badge offline" id="provider-badge" onclick="toggleProvider()" title="Haz clic para alternar entre Gemini y Groq">
       <div class="dot"></div><span id="provider-text">Configurar</span>
     </button>
-    <button class="btn-icon" onclick="openModal('config')" title="Configuración">⚙️</button>
+    <button class="btn-icon" onclick="openModal('config')" title="Configuración" aria-label="Configuración"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </div>
-</nav>
+</header>
 
 <div class="layout">
 
@@ -55,10 +70,15 @@
 
   <main class="main" id="main-area">
 
+    <!-- INICIO -->
+    <div id="tab-inicio" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="panel-content" id="inicio"></div>
+    </div>
+
     <!-- CHAT -->
     <div id="tab-chat" class="tab-panel" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">💬
+        <div class="chat-title">
           <span id="chat-session-title" contenteditable="true" class="chat-title-edit"
             onblur="updateSessionTitle()"
             onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">Nueva conversación</span>
@@ -112,7 +132,7 @@
     <!-- DEEP SEARCH -->
     <div id="tab-deepsearch" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">🔍 Deep Search — Grounding con Google</div>
+        <div class="chat-title">Deep Search — Grounding con Google</div>
         <div class="chat-header-actions">
           <button class="btn-header-action" onclick="exportDeepSearch()">↓ Exportar</button>
         </div>
@@ -143,7 +163,7 @@
     <!-- AGENTE -->
     <div id="tab-agente" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">🤖 Agente de Investigación</div>
+        <div class="chat-title">Agente de Investigación</div>
         <div class="chat-header-actions">
           <button class="btn-header-action" onclick="exportTXT('agente')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearMsgs('agente')">🗑 Limpiar</button>
@@ -177,7 +197,7 @@
 
     <!-- ARXIV -->
     <div id="tab-arxiv" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
-      <div class="chat-header"><div class="chat-title">📄 ArXiv Papers</div></div>
+      <div class="chat-header"><div class="chat-title">ArXiv Papers</div></div>
       <div class="panel-content">
         <div class="panel-search-row">
           <input type="text" id="arxiv-query" placeholder="Buscar papers: federated learning, transformers..."
@@ -207,11 +227,12 @@
     <!-- CITAS -->
     <div id="tab-citas" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">📎 Citas APA / IEEE</div>
+        <div class="chat-title">Citas APA / IEEE</div>
         <div class="chat-header-actions">
           <button class="btn-header-action" onclick="copyAllCitations('apa')">⎘ Copiar APA</button>
           <button class="btn-header-action" onclick="copyAllCitations('ieee')">⎘ Copiar IEEE</button>
-          <button class="btn-header-action" onclick="exportCitationsTXT()">↓ Exportar</button>
+          <button class="btn-header-action" onclick="exportCitationsTXT()">↓ TXT</button>
+          <button class="btn-header-action" onclick="wordCitas()">📄 Word</button>
           <button class="btn-header-action danger" onclick="clearCitationsAll()">🗑 Limpiar</button>
         </div>
       </div>
@@ -224,6 +245,16 @@
             <button class="send-btn" onclick="generateManualCitation()">✦</button>
           </div>
         </div>
+        <div class="citation-label">Verificar referencias</div>
+        <div class="input-box" style="flex-shrink:0">
+          <textarea id="ver-texto" rows="4" placeholder="Pega tu bibliografía, una referencia por línea (máximo 30)..." style="padding:14px 16px;max-height:none"></textarea>
+          <div class="input-toolbar">
+            <span style="font-size:12px;color:var(--gray-400)">Crossref y arXiv. Libros, tesis y páginas web pueden no aparecer aunque existan.</span>
+            <button class="btn-search" id="btn-verificar" onclick="verificarReferencias()">🔎 Verificar</button>
+          </div>
+        </div>
+        <div id="ver-resultados"></div>
+        <div class="citation-label">Citas guardadas</div>
         <div id="citations-list">
           <div class="empty-state">
             <div class="empty-icon">📎</div>
@@ -237,7 +268,7 @@
     <!-- HIPÓTESIS -->
     <div id="tab-hipotesis" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">💡 Generador de Hipótesis</div>
+        <div class="chat-title">Generador de Hipótesis</div>
         <div class="chat-header-actions">
           <button class="btn-header-action" onclick="exportTXT('hipotesis')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearMsgs('hipotesis')">🗑 Limpiar</button>
@@ -268,9 +299,10 @@
     <!-- REDACTAR -->
     <div id="tab-redactar" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header">
-        <div class="chat-title">✏️ Redacción Académica</div>
+        <div class="chat-title">Redacción Académica</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="exportTXT('redactar')">↓ Exportar</button>
+          <button class="btn-header-action" onclick="exportTXT('redactar')">↓ TXT</button>
+          <button class="btn-header-action" onclick="wordRedaccion()">📄 Word</button>
           <button class="btn-header-action danger" onclick="clearMsgs('redactar')">🗑 Limpiar</button>
         </div>
       </div>
@@ -296,7 +328,55 @@
       </div>
     </div>
 
+    <!-- DETECTOR IA -->
+    <div id="tab-detector" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header"><div class="chat-title">Detector de IA y reescritura</div></div>
+      <div class="panel-content">
+        <div>
+          <button class="btn-header-action" onclick="document.getElementById('ia-archivo').click()">📎 Subir PDF, Word o TXT</button>
+          <input type="file" id="ia-archivo" accept=".pdf,.docx,.txt" style="display:none" onchange="iaSubir(event)">
+        </div>
+        <div class="input-box" style="margin-bottom:12px;flex-shrink:0">
+          <textarea id="ia-texto" rows="10" placeholder="Pega tu texto (mínimo 80 palabras)..."
+            style="padding:14px 16px;max-height:none"></textarea>
+        </div>
+        <div class="panel-search-row">
+          <button class="btn-search" onclick="iaDetectar()">📊 Estimar % de IA</button>
+          <button class="btn-search" onclick="iaReescribir()">✍️ Reescribir con estilo natural</button>
+        </div>
+        <p style="font-size:12px;color:var(--gray-400);margin-bottom:12px">Estimación orientativa: no es el puntaje de Turnitin y puede equivocarse, incluso con textos escritos por personas.</p>
+        <div id="ia-resultados"></div>
+      </div>
+    </div>
+
+    <!-- USUARIOS -->
+    <div id="tab-usuarios" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header"><div class="chat-title">Usuarios</div></div>
+      <div class="panel-content">
+        <form class="form-usuario" onsubmit="crearUsuario(event)">
+          <input class="modal-input" name="usuario" placeholder="Usuario nuevo" autocomplete="off" required minlength="3">
+          <input class="modal-input" name="clave" type="password" placeholder="Contraseña inicial (mínimo 10)" autocomplete="new-password" required minlength="10">
+          <button class="btn-search" type="submit">Crear usuario</button>
+        </form>
+        <div id="lista-usuarios" style="display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+    </div>
+
   </main>
+</div>
+
+<div class="overlay" id="modal-clave">
+  <form class="modal" id="form-clave" onsubmit="guardarClave(event)">
+    <div class="modal-title" id="clave-titulo">Cambiar contraseña</div>
+    <div class="modal-sub">Mínimo 10 caracteres.</div>
+    <input class="modal-input" name="actual" type="password" placeholder="Contraseña actual" autocomplete="current-password">
+    <input class="modal-input" name="nueva" type="password" placeholder="Contraseña nueva" autocomplete="new-password" required minlength="10">
+    <input class="modal-input" name="repetida" type="password" placeholder="Repite la contraseña nueva" autocomplete="new-password" required minlength="10">
+    <div class="modal-btns">
+      <button type="button" class="btn-cancel" onclick="closeModal('clave')">Cancelar</button>
+      <button type="submit" class="btn-save">Guardar</button>
+    </div>
+  </form>
 </div>
 
 <!-- CONFIG MODAL -->
@@ -339,6 +419,11 @@
 <input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
 <div class="toast" id="toast"></div>
 
-<script src="/static/app.js?v=3.1"></script>
+<script src="/static/app.js?v=3.5"></script>
+<script src="/static/verificar.js?v=1.1"></script>
+<script src="/static/shell.js?v=2.0"></script>
+<script src="/static/admin.js?v=1.0"></script>
+<script src="/static/login.js?v=2.0"></script>
+<script src="/static/detector.js?v=2.1"></script>
 </body>
 </html>
