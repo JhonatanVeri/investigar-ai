@@ -1,5 +1,8 @@
 // ── STATE ─────────────────────────────────────────────────────────────────────
 let geminiKey = '', groqKey = '';
+// Marca que la clave está en el servidor; el navegador nunca la recibe.
+const EN_SERVIDOR = 'servidor';
+let servidor = { gemini: false, groq: false };
 let currentModel = 'gemini-flash-latest';
 let activeProvider = 'gemini';
 let currentTab = 'chat';
@@ -34,15 +37,10 @@ init();
 async function loadKeys() {
   try {
     const r = await fetch('/config', { signal: AbortSignal.timeout(2000) });
-    if (r.ok) {
-      const c = await r.json();
-      geminiKey = c.geminiKey || '';
-      groqKey = c.groqKey || '';
-    }
-  } catch {
-    geminiKey = sessionStorage.getItem('ra_gk') || '';
-    groqKey   = sessionStorage.getItem('ra_grk') || '';
-  }
+    if (r.ok) servidor = await r.json();
+  } catch {}
+  geminiKey = sessionStorage.getItem('ra_gk')  || (servidor.gemini ? EN_SERVIDOR : '');
+  groqKey   = sessionStorage.getItem('ra_grk') || (servidor.groq   ? EN_SERVIDOR : '');
   updateBadge();
   if (!geminiKey && !groqKey) setTimeout(() => openModal('config'), 800);
 }
@@ -100,8 +98,8 @@ function openModal(id) {
   if (id === 'config') {
     const gemInput = document.getElementById('modal-gemini-key');
     const groqInput = document.getElementById('modal-groq-key');
-    if (gemInput) gemInput.value = geminiKey;
-    if (groqInput) groqInput.value = groqKey;
+    if (gemInput) gemInput.value = geminiKey === EN_SERVIDOR ? '' : geminiKey;
+    if (groqInput) groqInput.value = groqKey === EN_SERVIDOR ? '' : groqKey;
   }
   const modal = document.getElementById('modal-' + id);
   if (modal) modal.classList.add('open');
@@ -113,10 +111,12 @@ function closeModal(id) {
 }
 
 function saveKeys() {
-  geminiKey = document.getElementById('modal-gemini-key').value.trim();
-  groqKey   = document.getElementById('modal-groq-key').value.trim();
-  sessionStorage.setItem('ra_gk', geminiKey);
-  sessionStorage.setItem('ra_grk', groqKey);
+  const gk  = document.getElementById('modal-gemini-key').value.trim();
+  const grk = document.getElementById('modal-groq-key').value.trim();
+  sessionStorage.setItem('ra_gk', gk);
+  sessionStorage.setItem('ra_grk', grk);
+  geminiKey = gk  || (servidor.gemini ? EN_SERVIDOR : '');
+  groqKey   = grk || (servidor.groq   ? EN_SERVIDOR : '');
   activeProvider = geminiKey ? 'gemini' : 'groq';
   updateBadge();
   closeModal('config');
@@ -349,6 +349,12 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
   }
 }
 
+function cabecerasIA(key) {
+  const h = { 'Content-Type': 'application/json' };
+  if (key !== EN_SERVIDOR) h['X-Api-Key'] = key;
+  return h;
+}
+
 async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
   const contents = messages.map((m, i) => {
     const parts = [];
@@ -367,8 +373,8 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
   if (useSearch) body.tools = [{ google_search: {} }];
 
   const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${geminiKey}`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    `/api/llm/gemini/${currentModel}`,
+    { method: 'POST', headers: cabecerasIA(geminiKey), body: JSON.stringify(body) }
   );
 
   let d = {};
@@ -394,7 +400,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
   }
 
   const sources = (candidate?.groundingMetadata?.groundingChunks || [])
-    .filter(c => c.web?.uri)
+    .filter(c => /^https?:\/\//i.test(c.web?.uri || ''))
     .map(c => ({ uri: c.web.uri, title: c.web.title || c.web.uri }));
 
   return { text, sources };
@@ -405,12 +411,9 @@ async function _callGroq(systemPrompt, messages) {
   for (let i = 0; i < GROQ_MODELS.length; i++) {
     const model = GROQ_MODELS[(groqModelIndex + i) % GROQ_MODELS.length];
     try {
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const r = await fetch('/api/llm/groq', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${groqKey}`
-        },
+        headers: cabecerasIA(groqKey),
         body: JSON.stringify({
           model,
           messages: [
@@ -584,7 +587,7 @@ async function runGeminiSearch() {
   const btn = document.getElementById('btn-gemini-search');
   if (btn) btn.disabled = true;
 
-  results.innerHTML = `<div class="empty-state"><div class="empty-icon spin">⟳</div><p style="color:var(--gray-500);font-size:14px">Consultando información actualizada...</p></div>`;
+  results.innerHTML = esqueleto(1, 'Consultando información actualizada...');
 
   try {
     const promptFn = SP.deepsearch[geminiMode] || SP.deepsearch.research;
@@ -597,7 +600,7 @@ async function runGeminiSearch() {
     if (result.sources?.length) {
       sourcesHtml = `<div class="msg-sources" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">
         <div class="msg-source-label">🌐 Fuentes (${result.sources.length})</div>
-        ${result.sources.map(s => `<a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${getDomain(s.uri)}</a>`).join('')}
+        ${result.sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${escapeHtml(getDomain(s.uri))}</a>`).join('')}
       </div>`;
     }
 
@@ -650,7 +653,7 @@ async function searchArxiv() {
   if (!query) return;
 
   const container = document.getElementById('arxiv-results');
-  container.innerHTML = '<div class="empty-state"><div class="empty-icon spin">⟳</div><p style="color:var(--gray-400);font-size:14px">Buscando en ArXiv...</p></div>';
+  container.innerHTML = esqueleto(3, 'Buscando en ArXiv...');
 
   try {
     let searchUrl = `https://export.arxiv.org/api/query?search_query=`;
@@ -886,10 +889,16 @@ async function generateManualCitation() {
 }
 
 // ── UI HELPERS ────────────────────────────────────────────────────────────────
+// Silueta de carga con la forma de una tarjeta
+function esqueleto(tarjetas = 1, mensaje = 'Cargando...') {
+  const tarjeta = '<div class="arxiv-card esq"><i class="sk" style="width:55%;height:16px"></i><i class="sk"></i><i class="sk"></i><i class="sk" style="width:70%"></i></div>';
+  return `<div class="esqueletos" role="status" aria-label="${mensaje}"><span class="esq-texto">${mensaje}</span>${tarjeta.repeat(tarjetas)}</div>`;
+}
+
 function renderMarkdown(text) {
   if (!text) return '';
   if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-    return marked.parse(text);
+    if (typeof DOMPurify !== 'undefined') return DOMPurify.sanitize(marked.parse(text));
   }
   return escapeHtml(text).replace(/\n/g, '<br>');
 }
@@ -924,7 +933,7 @@ function addSources(msgDiv, sources) {
   if (!bubble) return;
   const div = document.createElement('div');
   div.className = 'msg-sources';
-  div.innerHTML = `<div class="msg-source-label">🌐 Fuentes (${sources.length})</div>${sources.map(s => `<a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${getDomain(s.uri)}</a>`).join('')}`;
+  div.innerHTML = `<div class="msg-source-label">🌐 Fuentes (${sources.length})</div>${sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${escapeHtml(getDomain(s.uri))}</a>`).join('')}`;
   bubble.appendChild(div);
 }
 
@@ -1125,7 +1134,7 @@ function switchTab(tab) {
   if (labelEl) {
     labelEl.textContent = {
       chat: 'Chat', deepsearch: 'Deep Search', agente: 'Agente',
-      arxiv: 'ArXiv', citas: 'Citas', hipotesis: 'Hipótesis', redactar: 'Redactar'
+      arxiv: 'ArXiv', citas: 'Citas', hipotesis: 'Hipótesis', redactar: 'Redactar', detector: 'Detector IA', usuarios: 'Usuarios'
     }[tab] || 'Chat';
   }
   renderSessions();
