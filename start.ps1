@@ -17,7 +17,6 @@ python scripts/setup_db.py
 
 Write-Host ""
 Write-Host "[OK] Servidor iniciando en: http://localhost:8080" -ForegroundColor Green
-Write-Host "[OK] Documentacion API en: http://localhost:8080/docs" -ForegroundColor Green
 Write-Host ""
 
 uvicorn main:app --host 127.0.0.1 --port 8080 --reload

@@ -7,6 +7,7 @@ let currentModel = 'gemini-flash-latest';
 let activeProvider = 'gemini';
 let currentTab = 'chat';
 let currentSessionId = null;
+const sesionPorPestana = {};
 let proyectoActivo = null;
 try { proyectoActivo = Number(localStorage.getItem('proyecto')) || null; } catch {}
 const conProyecto = url => proyectoActivo ? `${url}?project_id=${proyectoActivo}` : url;
@@ -246,9 +247,9 @@ function filterSessions() {
 async function restoreSession(id) {
   const s = sessions.find(x => x.id === id);
   if (!s) return;
-  currentSessionId = id;
   const tab = s.tab || 'chat';
   switchTab(tab);
+  currentSessionId = id;
   try {
     const r = await fetch(`/api/sessions/${id}/messages`);
     if (r.ok) {
@@ -281,6 +282,7 @@ async function deleteSession(e, id) {
   e.stopPropagation();
   await apiDeleteSession(id);
   sessions = sessions.filter(s => s.id !== id);
+  for (const t in sesionPorPestana) if (sesionPorPestana[t] === id) delete sesionPorPestana[t];
   if (currentSessionId === id) {
     currentSessionId = null;
     histories[currentTab] = [];
@@ -534,9 +536,10 @@ async function sendMessage(tab) {
     return;
   }
 
+  const sesion = currentSessionId;
   if (!histories[tab]) histories[tab] = [];
   histories[tab].push({ role: 'user', content: text || 'Por favor analiza el documento PDF adjunto.' });
-  await apiAddMessage(currentSessionId, 'user', userText);
+  await apiAddMessage(sesion, 'user', userText);
 
   const pdf = pdfData[tab];
   removePDF(tab);
@@ -557,7 +560,7 @@ async function sendMessage(tab) {
     removeTyping(tab);
 
     histories[tab].push({ role: 'assistant', content: result.text });
-    await apiAddMessage(currentSessionId, 'assistant', result.text);
+    await apiAddMessage(sesion, 'assistant', result.text);
 
     const msgDiv = vivo.terminar(result.text);
     if (result.sources?.length) addSources(msgDiv, result.sources);
@@ -590,9 +593,10 @@ async function runAgent() {
     return;
   }
 
+  const sesion = currentSessionId;
   if (!histories.agente) histories.agente = [];
   histories.agente.push({ role: 'user', content: `OBJETIVO DE INVESTIGACIÓN: ${objective}` });
-  await apiAddMessage(currentSessionId, 'user', objective);
+  await apiAddMessage(sesion, 'user', objective);
 
   const steps = [
     '✦ Consultando fuentes de información...',
@@ -611,7 +615,7 @@ async function runAgent() {
     const result = await callAI(SP.agente, histories.agente, pdf?.base64, true, vivo.escribir);
 
     histories.agente.push({ role: 'assistant', content: result.text });
-    await apiAddMessage(currentSessionId, 'assistant', result.text);
+    await apiAddMessage(sesion, 'assistant', result.text);
 
     stepEls.forEach(el => {
       el.className = 'agent-step done';
@@ -720,16 +724,8 @@ async function searchArxiv() {
   container.innerHTML = esqueleto(3, 'Buscando en ArXiv...');
 
   try {
-    let searchUrl = `https://export.arxiv.org/api/query?search_query=`;
-    if (currentArxivCat !== 'all') {
-      searchUrl += `all:${encodeURIComponent(query)}+AND+cat:${encodeURIComponent(currentArxivCat)}`;
-    } else {
-      searchUrl += `all:${encodeURIComponent(query)}`;
-    }
-    searchUrl += `&start=0&max_results=10&sortBy=relevance&sortOrder=descending`;
-
-    const r = await fetch(searchUrl);
-    if (!r.ok) throw new Error(`ArXiv respondió con código ${r.status}`);
+    const r = await fetch('/api/arxiv?' + new URLSearchParams({ q: query, cat: currentArxivCat }));
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Error ${r.status}`);
 
     const xmlText = await r.text();
     const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
@@ -1095,6 +1091,8 @@ function clearMsgsDOM(tab) {
 }
 
 function clearMsgs(tab) {
+  delete sesionPorPestana[tab];
+  if (tab === currentTab) currentSessionId = null;
   clearMsgsDOM(tab);
   histories[tab] = [];
   showEmptyState(tab);
@@ -1220,6 +1218,10 @@ function downloadFile(name, content) {
 }
 
 function switchTab(tab) {
+  if (tab !== currentTab) {
+    sesionPorPestana[currentTab] = currentSessionId;
+    currentSessionId = sesionPorPestana[tab] ?? null;
+  }
   document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   const panel  = document.getElementById('tab-' + tab);
