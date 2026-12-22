@@ -18,21 +18,22 @@ if sys.platform == "win32":
 # Asegura que el root del proyecto esté en el path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from sqlalchemy.engine import make_url
+
 from backend.config import get_settings
-from backend.db.database import create_tables, engine
+from backend.db.database import Base, create_tables, engine
 from backend import models  # noqa — registra los modelos
 
 
 async def main():
     settings = get_settings()
-    print(f"📦 Conectando a: {settings.database_url}")
+    print(f"📦 Conectando a: {make_url(settings.database_url).render_as_string(hide_password=True)}")
     print("⚙️  Creando tablas...")
     try:
         await create_tables()
         print("✅ Tablas creadas exitosamente:")
-        print("   • sessions")
-        print("   • messages")
-        print("   • citations")
+        for tabla in Base.metadata.tables:
+            print(f"   • {tabla}")
     except Exception as e:
         print(f"❌ Error: {e}")
         sys.exit(1)

@@ -20,6 +20,7 @@ async function elegirProyecto(id) {
   proyectoActivo = Number(id) || null;
   try { localStorage.setItem('proyecto', proyectoActivo || ''); } catch {}
   currentSessionId = null;
+  for (const t in sesionPorPestana) delete sesionPorPestana[t];
   marcados.clear();
   for (const tab of ['chat', 'agente', 'hipotesis', 'redactar', 'documentos']) clearMsgs(tab);
   document.getElementById('chat-session-title').textContent = 'Nueva conversación';

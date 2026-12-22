@@ -26,6 +26,5 @@ python scripts/setup_db.py
 # Iniciar servidor
 echo ""
 echo "🚀 Iniciando Investigar.ai en http://localhost:8080"
-echo "📖 Docs API en http://localhost:8080/docs"
 echo ""
 uvicorn main:app --host 127.0.0.1 --port 8080 --reload

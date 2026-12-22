@@ -27,7 +27,7 @@ O usar el launcher incluido, que además copia `.env.example` → `.env` en el p
 
 **Documentación de la API (con el servidor corriendo):** `http://localhost:8080/docs`
 
-No hay suite de tests ni linter configurados en este proyecto.
+Pruebas: `pip install -r requirements-dev.txt` y `python -m pytest` (usan una base `*_test`; corren en GitHub Actions). No hay linter.
 
 ## Configuración de entorno
 
@@ -45,7 +45,7 @@ Copia `.env.example` a `.env` y completa:
 - **[main.py](main.py)** — Punto de entrada: inicializa FastAPI, registra el middleware CORS e incluye todos los routers. También sirve el propio frontend: monta `frontend/` en `/static` y define una ruta catch-all que devuelve `frontend/index.html` para cualquier path no reconocido (routing de SPA), salvo los que empiezan con `api/` o coinciden con `docs`/`redoc`/`openapi.json`/`health`/`config`, que devuelven 404 en vez de caer al shell de la SPA.
 - **[backend/config.py](backend/config.py)** — `BaseSettings` de Pydantic lee la config desde `.env`. Las claves no salen del servidor: `/config` solo indica qué proveedores las tienen y `backend/routers/llm.py` hace de proxy (rechaza peticiones de otros orígenes). `verify.py` comprueba referencias en Crossref y arXiv.
 - **[backend/db/database.py](backend/db/database.py)** — Crea el engine async de SQLAlchemy y el session factory. Las tablas se crean al arrancar vía `create_all` (best-effort; si falla la conexión a la DB al inicio solo se loguea una advertencia, no se cae la app).
-- **[backend/models.py](backend/models.py)** — Tres modelos ORM: `Session` (contenedor de la conversación, tiene una columna `tab` que la liga a una de las pestañas del frontend), `Message` (cada turno del chat, FK a Session, se borra en cascada con ella), `Citation` (referencias APA/IEEE guardadas, independiente de las sesiones).
+- **[backend/models.py](backend/models.py)** — Además de usuarios, proyectos, documentos y consumo diario: `Session` (contenedor de la conversación, tiene una columna `tab` que la liga a una de las pestañas del frontend), `Message` (cada turno del chat, FK a Session, se borra en cascada con ella), `Citation` (referencias APA/IEEE guardadas, independiente de las sesiones).
 - **[backend/routers/](backend/routers/)** — `sessions.py` (CRUD de sesiones + endpoints anidados de `/messages`), `citations.py` (CRUD de citas, incluye borrado masivo vía `DELETE /api/citations`), `config.py` (expone las API keys al frontend). Cada ruta de colección está registrada dos veces (con y sin slash final, la variante con slash marcada `include_in_schema=False`) para evitar sorpresas de redirect 307 según cómo se la llame.
 
 ### Frontend (SPA sin build step)
@@ -63,7 +63,7 @@ El frontend llama a los LLM a través del proxy `/api/llm/*`, vía `callAI()` en
 
 ### ArXiv y Citas
 
-`searchArxiv()` llama directamente desde el navegador al endpoint público `export.arxiv.org/api/query` (sin pasar por el backend) y cachea los resultados parseados del lado del cliente en `arxivCache`, indexados por id de arXiv. Las citas en formato APA/IEEE se generan del lado del cliente a partir de esos metadatos cacheados (`formatAuthorAPA`/`formatAuthorIEEE`) y solo tocan el backend cuando el usuario guarda una cita explícitamente vía `/api/citations`.
+`searchArxiv()` consulta `/api/arxiv`, que reenvía a `export.arxiv.org` (arXiv no permite llamadas desde el navegador), y cachea los resultados parseados del lado del cliente en `arxivCache`, indexados por id de arXiv. Las citas en formato APA/IEEE se generan del lado del cliente a partir de esos metadatos cacheados (`formatAuthorAPA`/`formatAuthorIEEE`) y solo tocan el backend cuando el usuario guarda una cita explícitamente vía `/api/citations`.
 
 ### Flujo de datos
 

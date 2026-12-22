@@ -1,0 +1,22 @@
+"""Búsqueda en arXiv desde el servidor: su API no permite consultarla desde el navegador."""
+import httpx
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
+
+router = APIRouter(prefix="/api/arxiv", tags=["arxiv"])
+
+
+@router.get("")
+async def buscar(q: str = Query(min_length=1, max_length=300),
+                 cat: str = Query("all", pattern=r"^[A-Za-z.\-]{1,20}$")):
+    consulta = f"all:{q}" if cat == "all" else f"all:{q} AND cat:{cat}"
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+            r = await client.get("https://export.arxiv.org/api/query", params={
+                "search_query": consulta, "start": 0, "max_results": 10,
+                "sortBy": "relevance", "sortOrder": "descending"})
+    except httpx.HTTPError:
+        raise HTTPException(502, "arXiv no respondió")
+    if r.status_code != 200:
+        raise HTTPException(502, f"arXiv respondió con código {r.status_code}; espera un momento")
+    return Response(r.content, media_type="application/xml")

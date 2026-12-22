@@ -154,3 +154,7 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .nav-right button { white-space: nowrap; }
 @media (max-width: 1400px) { .titulo-sistema { display: none; } }
 @media (max-width: 900px) { .nav-right { gap: 6px; overflow-x: auto; min-width: 0; flex: 1; justify-content: flex-end; } #btn-historial { padding: 7px 8px; } }
+
+/* En pantallas bajas el menú se compacta y muestra que se puede desplazar */
+#side nav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }
+@media (max-height: 900px) { #side .nav-tab { padding: 7px 14px; margin: 1px 0; } }
