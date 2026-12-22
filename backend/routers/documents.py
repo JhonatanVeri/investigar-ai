@@ -1,16 +1,20 @@
 """Biblioteca de documentos y selección de fragmentos para preguntar sobre varios a la vez."""
+import io
 import math
 from collections import Counter
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pypdf import PdfReader
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend import ia
 from backend.auth import usuario_actual
 from backend.db.database import get_db
+from backend.limite import contar_consulta
 from backend.models import Document, User
-from backend.routers.docs import leer_paginas
+from backend.routers.docs import SinTexto, leer_paginas
 from backend.routers.projects import proyecto_propio
 from backend.routers.verify import _palabras
 
@@ -32,6 +36,33 @@ async def listar(project_id: int | None = None, db: AsyncSession = Depends(get_d
     return [_resumen(d) for d in await db.scalars(q)]
 
 
+async def _transcribir(file: UploadFile, user: User, db: AsyncSession) -> list[str]:
+    """OCR con Gemini para PDF escaneados. Cuenta como una consulta del día."""
+    await file.seek(0)
+    datos = await file.read()
+    if len(PdfReader(io.BytesIO(datos)).pages) > ia.MAX_PAGINAS_OCR:
+        raise HTTPException(413, f"Es un escaneo: el OCR admite hasta {ia.MAX_PAGINAS_OCR} páginas")
+    await contar_consulta(user, db)
+    try:
+        paginas = [p.replace("\x00", "") for p in await ia.ocr(datos)]
+    except ia.ErrorIA as e:
+        raise HTTPException(502, str(e))
+    if not any(p.strip() for p in paginas):
+        raise SinTexto()
+    return paginas
+
+
+@router.get("/pagina")
+async def pagina(nombre: str, pagina: int = 1, db: AsyncSession = Depends(get_db),
+                 user: User = Depends(usuario_actual)):
+    """El texto citado, para que se pueda comprobar."""
+    documento = await db.scalar(select(Document).where(Document.user_id == user.id, Document.name == nombre)
+                                .order_by(Document.id.desc()).limit(1))
+    if not documento or not 1 <= pagina <= len(documento.pages):
+        raise HTTPException(404, "No encuentro esa fuente entre tus documentos")
+    return {"name": documento.name, "page": pagina, "total": len(documento.pages), "text": documento.pages[pagina - 1]}
+
+
 @router.post("", status_code=201)
 async def subir(file: UploadFile = File(...), project_id: int | None = Form(None),
                 db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
@@ -39,7 +70,12 @@ async def subir(file: UploadFile = File(...), project_id: int | None = Form(None
     total = await db.scalar(select(func.count()).select_from(Document).where(Document.user_id == user.id))
     if total >= MAX_DOCUMENTOS:
         raise HTTPException(409, f"Máximo {MAX_DOCUMENTOS} documentos; elimina alguno")
-    paginas = await leer_paginas(file)
+    try:
+        paginas = await leer_paginas(file)
+    except SinTexto:
+        if not (file.filename or "").lower().endswith(".pdf"):
+            raise
+        paginas = await _transcribir(file, user, db)
     if sum(len(p) for p in paginas) > MAX_TEXTO:
         raise HTTPException(413, "El documento tiene demasiado texto")
     documento = Document(user_id=user.id, project_id=project_id, name=(file.filename or "documento")[:200],
@@ -58,6 +94,27 @@ async def borrar(document_id: int, db: AsyncSession = Depends(get_db), user: Use
     await db.commit()
 
 
+def _largo(f: dict) -> int:
+    return len(f["texto"]) + len(f["etiqueta"]) + 2
+
+
+async def _parecido(documentos: list[Document], fragmentos: list[dict], pregunta: str,
+                    db: AsyncSession) -> list[float] | None:
+    """Similitud de cada fragmento con la pregunta; None si Gemini no está disponible."""
+    try:
+        for d in documentos:
+            propios = [f for f in fragmentos if f["doc"] == d.id]
+            if d.vectors is None or len(d.vectors) != len(propios):
+                d.vectors = await ia.vectores([f["texto"] for f in propios], "RETRIEVAL_DOCUMENT")
+                await db.commit()  # se calculan una sola vez
+        consulta = (await ia.vectores([pregunta or "resumen"], "RETRIEVAL_QUERY"))[0]
+    except ia.ErrorIA as e:
+        print(f"AVISO: busqueda por palabras ({e})")
+        return None
+    todos = [v for d in documentos for v in d.vectors]
+    return [sum(a * b for a, b in zip(v, consulta)) for v in todos]
+
+
 def _fragmentos(documentos: list[Document]) -> list[dict]:
     salida = []
     for d in documentos:
@@ -71,15 +128,20 @@ def _fragmentos(documentos: list[Document]) -> list[dict]:
     return salida
 
 
-def elegir(fragmentos: list[dict], pregunta: str, presupuesto: int = PRESUPUESTO) -> list[dict]:
+def elegir(fragmentos: list[dict], pregunta: str, presupuesto: int = PRESUPUESTO,
+           significado: list[float] | None = None) -> list[dict]:
     """Todo si cabe; si no, lo más parecido a la pregunta, con al menos un trozo por documento."""
-    largo = lambda f: len(f["texto"]) + len(f["etiqueta"]) + 2
+    largo = _largo
     if sum(map(largo, fragmentos)) <= presupuesto:
         return fragmentos
     buscadas = {p for p in _palabras(pregunta) if len(p) > 2}
     conteos = [Counter(_palabras(f["texto"])) for f in fragmentos]
     rareza = {p: math.log(1 + len(fragmentos) / (1 + sum(p in c for c in conteos))) for p in buscadas}
     puntos = [sum(rareza[p] * c[p] / (c[p] + 1.5) for p in buscadas) for c in conteos]
+    if significado:  # pesa más el significado que las palabras exactas
+        bajo, ancho = min(significado), (max(significado) - min(significado)) or 1
+        tope = max(puntos) or 1
+        puntos = [0.7 * (s - bajo) / ancho + 0.3 * p / tope for s, p in zip(significado, puntos)]
     orden = sorted(range(len(fragmentos)), key=lambda i: (-puntos[i], i))
 
     mejores = {}
@@ -113,6 +175,9 @@ async def contexto(data: Consulta, db: AsyncSession = Depends(get_db), user: Use
     if data.project_id is None and len(documentos) != len(set(data.ids)):
         raise HTTPException(404, "Documento no encontrado")
     todos = _fragmentos(documentos)
-    elegidos = elegir(todos, data.pregunta)
+    significado = None
+    if sum(map(_largo, todos)) > PRESUPUESTO:  # si todo cabe no hace falta buscar
+        significado = await _parecido(documentos, todos, data.pregunta, db)
+    elegidos = elegir(todos, data.pregunta, significado=significado)
     return {"contexto": "\n\n".join(f"{f['etiqueta']}\n{f['texto']}" for f in elegidos),
             "completo": len(elegidos) == len(todos)}

@@ -27,6 +27,11 @@ def _revisar_docx(datos: bytes):
 XML_INVALIDO = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
+class SinTexto(HTTPException):
+    def __init__(self):
+        super().__init__(422, "El archivo no tiene texto; si es un escaneo, necesita OCR")
+
+
 async def leer_paginas(file: UploadFile) -> list[str]:
     """Texto de un PDF (una entrada por página), DOCX o TXT (una sola)."""
     datos = await file.read(MAX_BYTES + 1)
@@ -53,7 +58,7 @@ async def leer_paginas(file: UploadFile) -> list[str]:
         raise HTTPException(422, "No se pudo leer el archivo (¿dañado o con contraseña?)")
     paginas = [p.replace("\x00", "") for p in paginas]  # PostgreSQL no admite el byte nulo
     if not any(p.strip() for p in paginas):
-        raise HTTPException(422, "El archivo no tiene texto; si es un escaneo, necesita OCR")
+        raise SinTexto()
     return paginas
 
 
