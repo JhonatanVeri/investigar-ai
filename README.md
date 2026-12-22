@@ -39,7 +39,7 @@ investigar-ai/
 │   └── routers/
 │       ├── sessions.py      ← CRUD sesiones y mensajes
 │       ├── citations.py     ← CRUD citas APA/IEEE
-│       └── config.py        ← Endpoint /config → expone las API keys al frontend
+│       └── config.py        ← Endpoint /config → dice qué proveedores tienen clave (llm.py hace de proxy)
 │
 ├── frontend/
 │   ├── index.html           ← Layout de la SPA (7 pestañas)
@@ -82,10 +82,10 @@ python scripts/setup_db.py
 ./start.sh
 # Windows: start.bat  o  start.ps1
 # o directamente:
-uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
-Abre **http://localhost:8080** — la UI carga automáticamente las keys desde el servidor. Si no hay ninguna key configurada en `.env`, la app te pide que las ingreses manualmente (quedan solo en el navegador, vía `sessionStorage`).
+Abre **http://localhost:8080** — las claves del `.env` se quedan en el servidor, que hace de intermediario con Gemini y Groq. Si no hay ninguna configurada, la app pide ingresarlas (quedan en `sessionStorage`).
 
 ---
 
@@ -94,7 +94,9 @@ Abre **http://localhost:8080** — la UI carga automáticamente las keys desde e
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | GET | `/health` | Estado del servidor |
-| GET | `/config` | Expone las keys configuradas al frontend |
+| GET | `/config` | Indica qué proveedores tienen clave configurada |
+| POST | `/api/llm/gemini/{model}`, `/api/llm/groq` | Proxy hacia los modelos |
+| POST | `/api/verify` | Verifica referencias en Crossref y arXiv |
 | GET | `/api/sessions` | Listar sesiones (filtrable por `?tab=`) |
 | POST | `/api/sessions` | Crear sesión |
 | GET | `/api/sessions/{id}` | Obtener sesión con sus mensajes |
@@ -123,3 +125,14 @@ Documentación interactiva en **http://localhost:8080/docs**
 | `ALLOWED_ORIGINS` | Origins CORS separados por coma |
 
 Detalle completo de cómo obtener y conectar cada una: [SETUP_APIS.md](SETUP_APIS.md).
+
+## Seguridad
+
+- El `.env` tiene prioridad sobre las variables del sistema.
+- Solo se aceptan los dominios de `ALLOWED_HOSTS` (por defecto `localhost,127.0.0.1`); al desplegar hay que agregar el dominio.
+- `/docs` está apagado (`EXPOSE_DOCS=true` lo activa; la política CSP puede impedir que Swagger cargue) y el SQL no se imprime (`SQL_ECHO=true`).
+- Los scripts externos llevan `integrity`: al cambiar de versión hay que recalcularlo.
+- Hay inicio de sesión. La primera cuenta se crea desde este equipo en el navegador; las demás (o un cambio de contraseña) con `python scripts/crear_usuario.py`.
+- `start-red.bat` permite entrar desde el celular en la misma red (HTTP sin cifrar).
+- Para publicar en internet hace falta HTTPS y agregar el dominio a `ALLOWED_HOSTS`.
+- La primera cuenta es la administradora: en la pestaña **Usuarios** crea, desactiva y restablece cuentas. No puede leer conversaciones ajenas.
