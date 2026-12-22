@@ -976,7 +976,7 @@ function esqueleto(tarjetas = 1, mensaje = 'Cargando...') {
 function renderMarkdown(text) {
   if (!text) return '';
   if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-    if (typeof DOMPurify !== 'undefined') return DOMPurify.sanitize(marked.parse(text));
+    if (typeof DOMPurify !== 'undefined') return enlazarFuentes(DOMPurify.sanitize(marked.parse(text)));
   }
   return escapeHtml(text).replace(/\n/g, '<br>');
 }

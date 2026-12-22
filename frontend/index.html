@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/unip.css?v=11">
+  <link rel="stylesheet" href="/static/unip.css?v=13">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
   </aside>
 
   <main class="main" id="main-area">
+    <div id="aviso-proyecto" hidden></div>
 
     <!-- INICIO -->
     <div id="tab-inicio" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
@@ -89,6 +90,7 @@
         </div>
         <div class="chat-header-actions">
           <button class="btn-header-action" onclick="copyAll('chat')">📋 Copiar</button>
+          <button class="btn-header-action" onclick="wordConversacion('chat')">📄 Word</button>
           <button class="btn-header-action" onclick="exportTXT('chat')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearChat()">🗑 Limpiar</button>
         </div>
@@ -169,6 +171,7 @@
       <div class="chat-header">
         <div class="chat-title">Agente de Investigación</div>
         <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="wordConversacion('agente')">📄 Word</button>
           <button class="btn-header-action" onclick="exportTXT('agente')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearMsgs('agente')">🗑 Limpiar</button>
         </div>
@@ -274,6 +277,7 @@
       <div class="chat-header">
         <div class="chat-title">Generador de Hipótesis</div>
         <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="wordConversacion('hipotesis')">📄 Word</button>
           <button class="btn-header-action" onclick="exportTXT('hipotesis')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearMsgs('hipotesis')">🗑 Limpiar</button>
         </div>
@@ -358,12 +362,13 @@
       <div class="chat-header">
         <div class="chat-title">Preguntar a tus documentos</div>
         <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="wordConversacion('documentos')">📄 Word</button>
           <button class="btn-header-action" onclick="exportTXT('documentos')">↓ Exportar</button>
           <button class="btn-header-action danger" onclick="clearMsgs('documentos'); currentSessionId = null">Limpiar</button>
         </div>
       </div>
       <div class="barra-documentos">
-        <button class="btn-header-action" onclick="document.getElementById('doc-archivos').click()">📎 Subir documentos</button>
+        <button class="btn-header-action" data-subir="📎 Subir documentos" onclick="document.getElementById('doc-archivos').click()">📎 Subir documentos</button>
         <input type="file" id="doc-archivos" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event)">
         <div id="lista-documentos"></div>
       </div>
@@ -421,12 +426,19 @@
       <label class="modal-label">Nombre</label>
       <input class="modal-input" name="nombre" required maxlength="120">
       <label class="modal-label">Instrucciones</label>
+      <select class="modal-input" name="plantilla" onchange="usarPlantilla(this)" aria-label="Plantilla">
+        <option value="">Empezar desde una plantilla…</option>
+        <option value="tesis">Asesor de tesis</option>
+        <option value="redaccion">Revisor de redacción</option>
+        <option value="literatura">Revisión de literatura</option>
+        <option value="metodologia">Metodólogo</option>
+      </select>
       <textarea class="modal-input" name="instrucciones" rows="6" maxlength="8000" placeholder="Ejemplo: eres mi asesor de tesis, responde en APA 7 y cuestiona mis argumentos."></textarea>
       <div id="archivos-proyecto">
         <label class="modal-label">Archivos</label>
         <div id="lista-archivos"></div>
-        <button type="button" class="arxiv-btn" onclick="document.getElementById('archivo-proyecto').click()">📎 Subir archivos</button>
-        <input type="file" id="archivo-proyecto" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event, editando).then(pintarArchivos)">
+        <button type="button" class="arxiv-btn" data-subir="📎 Subir archivos" onclick="document.getElementById('archivo-proyecto').click()">📎 Subir archivos</button>
+        <input type="file" id="archivo-proyecto" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event, editando)">
       </div>
       <div class="modal-btns">
         <button type="button" class="btn-cancel" id="btn-mover" onclick="moverConversacion()" hidden>Mover aquí la conversación abierta</button>
@@ -434,6 +446,15 @@
         <button type="submit" class="btn-save">Guardar</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="overlay" id="modal-fuente">
+  <div class="modal modal-proyecto">
+    <div class="modal-title" id="titulo-fuente">Fuente</div>
+    <div class="modal-sub">Texto extraído del archivo. Lo resaltado es la frase más parecida a la afirmación citada.</div>
+    <div id="texto-fuente"></div>
+    <div class="modal-btns"><button class="btn-cancel" onclick="closeModal('fuente')">Cerrar</button></div>
   </div>
 </div>
 
@@ -491,11 +512,11 @@
 <input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
 <div class="toast" id="toast"></div>
 
-<script src="/static/app.js?v=5.0"></script>
+<script src="/static/app.js?v=6.0"></script>
 <script src="/static/verificar.js?v=1.1"></script>
 <script src="/static/shell.js?v=3.0"></script>
 <script src="/static/admin.js?v=1.1"></script>
-<script src="/static/proyectos.js?v=2.1"></script>
+<script src="/static/proyectos.js?v=3.2"></script>
 <script src="/static/login.js?v=3.0"></script>
 <script src="/static/detector.js?v=2.1"></script>
 </body>

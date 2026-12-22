@@ -176,3 +176,14 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 #archivos-proyecto[hidden] { display: none; }
 .modal-proyecto .modal-btns { flex-wrap: wrap; }
 .tabla-proyectos .acciones button { display: inline-block; width: auto; margin-left: 6px; }
+
+#aviso-proyecto { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 28px; font-size: 12px; background: #fbeeee; color: #6b1f1f; border-bottom: 1px solid var(--gray-200); flex-shrink: 0; }
+#aviso-proyecto[hidden] { display: none; }
+#aviso-proyecto button { border: 0; background: none; color: inherit; font: 600 12px 'Poppins', sans-serif; cursor: pointer; text-decoration: underline; }
+.cita-fuente { display: inline; padding: 0 5px; border: 1px solid #e4c3c3; border-radius: 6px; background: #fbeeee; color: #8a2828; font: inherit; font-size: .92em; cursor: pointer; overflow-wrap: anywhere; }
+.cita-fuente:hover { background: #f4dada; }
+#texto-fuente { max-height: 55vh; overflow-y: auto; font-size: 13px; line-height: 1.75; margin-bottom: 14px; overflow-wrap: anywhere; }
+#texto-fuente mark { background: #ffe58f; }
+.chat-header-actions { flex-shrink: 0; }
+.chat-header-actions button { white-space: nowrap; }
+@media (max-width: 900px) { .chat-header-actions { flex-shrink: 1; flex-wrap: wrap; justify-content: flex-end; } }

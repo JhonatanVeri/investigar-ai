@@ -29,7 +29,7 @@ async def _reenviar(url: str, headers: dict, body: dict) -> JSONResponse:
 
 async def _transmitir(url: str, headers: dict, body: dict):
     """Reenvía los eventos del proveedor según llegan (SSE)."""
-    client = httpx.AsyncClient(timeout=90)
+    client = httpx.AsyncClient(timeout=httpx.Timeout(45, connect=10))
     try:
         r = await client.send(client.build_request("POST", url, headers=headers, json=body), stream=True)
     except httpx.HTTPError as e:

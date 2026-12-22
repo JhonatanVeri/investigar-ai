@@ -39,6 +39,7 @@ class Document(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     pages: Mapped[list] = mapped_column(JSON, nullable=False)  # texto por página
     words: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    vectors: Mapped[list | None] = mapped_column(JSON, nullable=True)  # uno por fragmento
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
