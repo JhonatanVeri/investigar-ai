@@ -9,7 +9,7 @@ from pathlib import Path
 from backend.auth import usuario_actual
 from backend.config import get_settings
 from backend.db.database import create_tables
-from backend.routers import sessions, admin, auth, citations, docs, llm, verify, config as config_router
+from backend.routers import sessions, admin, auth, citations, documents, projects, docs, llm, verify, config as config_router
 
 settings = get_settings()
 
@@ -80,6 +80,8 @@ app.include_router(sessions.router)
 app.include_router(citations.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(projects.router)
+app.include_router(documents.router)
 app.include_router(config_router.router, dependencies=[Depends(usuario_actual)])
 app.include_router(llm.router)
 app.include_router(verify.router, dependencies=[Depends(usuario_actual)])

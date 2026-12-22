@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/unip.css?v=6">
+  <link rel="stylesheet" href="/static/unip.css?v=7">
 </head>
 <body>
 
@@ -23,6 +23,7 @@
       <button class="nav-tab" id="nav-inicio" title="Inicio" onclick="irA('inicio')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Inicio</span></button>
       <div class="nav-grupo">Investigar</div>
       <button class="nav-tab" id="nav-chat" title="Chat" onclick="irA('chat')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Chat</span></button>
+      <button class="nav-tab" id="nav-documentos" title="Documentos" onclick="irA('documentos')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v16H4zM10 4h5v16h-5zM15.5 5.2l4-1 3.5 15-4 1z"/></svg><span>Documentos</span></button>
       <button class="nav-tab" id="nav-deepsearch" title="Deep Search" onclick="irA('deepsearch')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Deep Search</span></button>
       <button class="nav-tab" id="nav-agente" title="Agente" onclick="irA('agente')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M2 13h3M19 13h3"/></svg><span>Agente</span></button>
       <button class="nav-tab" id="nav-arxiv" title="ArXiv" onclick="irA('arxiv')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>ArXiv</span></button>
@@ -42,6 +43,8 @@
   <button class="btn-icon" onclick="alternarMenu()" title="Menú" aria-label="Menú"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="titulo-sistema"><b>Asistente de Investigación Académica</b><small>Universidad de Pamplona</small></div>
   <div class="nav-right">
+    <select id="sel-proyecto" onchange="elegirProyecto(this.value)" title="Proyecto" aria-label="Proyecto"><option value="">Todos los proyectos</option></select>
+    <button class="btn-header-action" onclick="abrirProyectos()">Proyectos</button>
     <button class="btn-header-action" id="btn-historial" onclick="alternarHistorial()">Historial</button>
     <button class="provider-badge offline" id="provider-badge" onclick="toggleProvider()" title="Haz clic para alternar entre Gemini y Groq">
       <div class="dot"></div><span id="provider-text">Configurar</span>
@@ -349,6 +352,37 @@
       </div>
     </div>
 
+    <!-- DOCUMENTOS -->
+    <div id="tab-documentos" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">Preguntar a tus documentos</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" onclick="exportTXT('documentos')">↓ Exportar</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('documentos'); currentSessionId = null">Limpiar</button>
+        </div>
+      </div>
+      <div class="barra-documentos">
+        <button class="btn-header-action" onclick="document.getElementById('doc-archivos').click()">📎 Subir documentos</button>
+        <input type="file" id="doc-archivos" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event)">
+        <div id="lista-documentos"></div>
+      </div>
+      <div class="messages" id="msgs-documentos">
+        <div class="empty-state">
+          <div class="empty-title">Pregunta sobre varios documentos</div>
+          <div class="empty-sub">Sube tus archivos, marca los que quieras y pregunta. Cada dato indica de qué documento sale.</div>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-box">
+          <textarea id="input-documentos" placeholder="¿Qué quieres saber de tus documentos?" rows="1"
+            oninput="autoResize(this)" onkeydown="handleKey(event,'documentos')"></textarea>
+          <div class="input-toolbar">
+            <button class="send-btn" id="btn-documentos" onclick="sendMessage('documentos')">↑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- USUARIOS -->
     <div id="tab-usuarios" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header"><div class="chat-title">Usuarios</div></div>
@@ -363,6 +397,22 @@
     </div>
 
   </main>
+</div>
+
+<div class="overlay" id="modal-proyectos">
+  <div class="modal">
+    <div class="modal-title">Proyectos de investigación</div>
+    <div class="modal-sub">Lo que crees con un proyecto seleccionado queda dentro de él.</div>
+    <div id="lista-proyectos"></div>
+    <form onsubmit="crearProyecto(event)" style="display:flex;gap:8px">
+      <input class="modal-input" name="nombre" placeholder="Nombre del proyecto nuevo" required maxlength="120">
+      <button class="btn-save" type="submit" style="height:40px">Crear</button>
+    </form>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="btn-mover" onclick="moverConversacion()" hidden></button>
+      <button class="btn-cancel" onclick="closeModal('proyectos')">Cerrar</button>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="modal-clave">
@@ -419,11 +469,12 @@
 <input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
 <div class="toast" id="toast"></div>
 
-<script src="/static/app.js?v=3.5"></script>
+<script src="/static/app.js?v=4.0"></script>
 <script src="/static/verificar.js?v=1.1"></script>
-<script src="/static/shell.js?v=2.0"></script>
+<script src="/static/shell.js?v=3.0"></script>
 <script src="/static/admin.js?v=1.0"></script>
-<script src="/static/login.js?v=2.0"></script>
+<script src="/static/proyectos.js?v=1.0"></script>
+<script src="/static/login.js?v=3.0"></script>
 <script src="/static/detector.js?v=2.1"></script>
 </body>
 </html>

@@ -27,8 +27,8 @@ def _revisar_docx(datos: bytes):
 XML_INVALIDO = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
-@router.post("/extract")
-async def extract(file: UploadFile = File(...)):
+async def leer_paginas(file: UploadFile) -> list[str]:
+    """Texto de un PDF (una entrada por página), DOCX o TXT (una sola)."""
     datos = await file.read(MAX_BYTES + 1)
     if len(datos) > MAX_BYTES:
         raise HTTPException(413, "El archivo supera 10 MB")
@@ -38,23 +38,28 @@ async def extract(file: UploadFile = File(...)):
             lector = PdfReader(io.BytesIO(datos))
             if len(lector.pages) > MAX_PAGINAS:
                 raise HTTPException(413, f"El PDF supera {MAX_PAGINAS} páginas")
-            paginas = [p.extract_text() or "" for p in lector.pages]
             # un salto simple dentro del PDF es solo fin de renglón
-            texto = "\n\n".join(re.sub(r"(?<![.:!?])\n", " ", p) for p in paginas)
+            paginas = [re.sub(r"(?<![.:!?])\n", " ", p.extract_text() or "") for p in lector.pages]
         elif nombre.endswith(".docx"):
             _revisar_docx(datos)
-            texto = "\n\n".join(p.text for p in Document(io.BytesIO(datos)).paragraphs if p.text.strip())
+            paginas = ["\n\n".join(p.text for p in Document(io.BytesIO(datos)).paragraphs if p.text.strip())]
         elif nombre.endswith(".txt"):
-            texto = datos.decode("utf-8", errors="replace")
+            paginas = [datos.decode("utf-8", errors="replace")]
         else:
             raise HTTPException(415, "Usa un archivo PDF, DOCX o TXT")
     except HTTPException:
         raise
     except Exception:
         raise HTTPException(422, "No se pudo leer el archivo (¿dañado o con contraseña?)")
-    if not texto.strip():
+    paginas = [p.replace("\x00", "") for p in paginas]  # PostgreSQL no admite el byte nulo
+    if not any(p.strip() for p in paginas):
         raise HTTPException(422, "El archivo no tiene texto; si es un escaneo, necesita OCR")
-    return {"texto": texto.strip()}
+    return paginas
+
+
+@router.post("/extract")
+async def extract(file: UploadFile = File(...)):
+    return {"texto": "\n\n".join(await leer_paginas(file)).strip()}
 
 
 class ExportRequest(BaseModel):

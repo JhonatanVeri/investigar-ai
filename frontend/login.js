@@ -53,6 +53,8 @@ async function cerrarSesion() {
     if (!r.ok) throw new Error();
     const d = await r.json();
     if (!d.usuario) return mostrarLogin(d.primera_vez);
+    cargarProyectos();
+    cargarDocumentos();
     const boton = document.createElement('button');
     boton.className = 'btn-header-action';
     boton.textContent = `Salir (${d.usuario})`;

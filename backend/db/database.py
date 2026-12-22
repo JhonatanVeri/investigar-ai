@@ -29,6 +29,10 @@ async def create_tables():
             await conn.execute(text(
                 f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS user_id INTEGER "
                 "REFERENCES users(id) ON DELETE CASCADE"))
+        for tabla in ("sessions", "citations"):
+            await conn.execute(text(
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS project_id INTEGER "
+                "REFERENCES projects(id) ON DELETE SET NULL"))
         for columna in ("is_admin BOOLEAN NOT NULL DEFAULT FALSE",
                         "active BOOLEAN NOT NULL DEFAULT TRUE",
                         "last_login TIMESTAMPTZ"):

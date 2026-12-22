@@ -7,6 +7,7 @@ from datetime import datetime
 from backend.db.database import get_db
 from backend.auth import usuario_actual
 from backend.models import Citation, User
+from backend.routers.projects import proyecto_propio
 
 router = APIRouter(prefix="/api/citations", tags=["citations"])
 
@@ -16,6 +17,7 @@ class CitationCreate(BaseModel):
     apa: str = Field(max_length=4000)
     ieee: str = Field(max_length=4000)
     arxiv_id: str | None = Field(default=None, max_length=64)
+    project_id: int | None = None
 
 
 class CitationSchema(BaseModel):
@@ -32,9 +34,12 @@ class CitationSchema(BaseModel):
 
 @router.get("", response_model=list[CitationSchema])
 @router.get("/", response_model=list[CitationSchema], include_in_schema=False)
-async def list_citations(db: AsyncSession = Depends(get_db),
+async def list_citations(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    result = await db.execute(select(Citation).where(Citation.user_id == user.id).order_by(Citation.created_at.desc()))
+    q = select(Citation).where(Citation.user_id == user.id).order_by(Citation.created_at.desc())
+    if project_id is not None:
+        q = q.where(Citation.project_id == project_id)
+    result = await db.execute(q)
     return result.scalars().all()
 
 
@@ -42,6 +47,7 @@ async def list_citations(db: AsyncSession = Depends(get_db),
 @router.post("/", response_model=CitationSchema, status_code=201, include_in_schema=False)
 async def create_citation(data: CitationCreate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
+    await proyecto_propio(db, data.project_id, user)
     citation = Citation(**data.model_dump(), user_id=user.id)
     db.add(citation)
     await db.commit()
@@ -62,7 +68,10 @@ async def delete_citation(citation_id: int, db: AsyncSession = Depends(get_db),
 
 @router.delete("", status_code=204)
 @router.delete("/", status_code=204, include_in_schema=False)
-async def clear_citations(db: AsyncSession = Depends(get_db),
+async def clear_citations(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    await db.execute(delete(Citation).where(Citation.user_id == user.id))
+    q = delete(Citation).where(Citation.user_id == user.id)
+    if project_id is not None:
+        q = q.where(Citation.project_id == project_id)
+    await db.execute(q)
     await db.commit()

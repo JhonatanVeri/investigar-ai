@@ -1,8 +1,9 @@
 // ── ESTRUCTURA: menú, historial e inicio ─────────────────────────────────────
-const CON_HISTORIAL = ['chat', 'agente', 'hipotesis', 'redactar'];
+const CON_HISTORIAL = ['chat', 'agente', 'hipotesis', 'redactar', 'documentos'];
 
 const HERRAMIENTAS = [
   ['chat', 'Chat', 'Pregunta y analiza documentos', 'vino'],
+  ['documentos', 'Documentos', 'Pregunta sobre varios a la vez', 'azul'],
   ['deepsearch', 'Deep Search', 'Fuentes actualizadas de la web', 'gris'],
   ['agente', 'Agente', 'Estado del arte y vacíos', 'azul'],
   ['arxiv', 'ArXiv', 'Busca artículos y cítalos', 'gris'],
