@@ -256,7 +256,7 @@ function enlazarFuentes(html) {
   const nodos = [];
   while (recorrido.nextNode()) nodos.push(recorrido.currentNode);
   for (const nodo of nodos) {
-    if (nodo.parentElement?.closest('a, code, pre')) continue;
+    if (nodo.parentElement?.closest('a, pre')) continue;
     const texto = nodo.nodeValue;
     const trozos = [];
     let desde = 0;
@@ -270,7 +270,11 @@ function enlazarFuentes(html) {
       trozos.push(texto.slice(desde, m.index), b);
       desde = m.index + m[0].length;
     }
-    if (trozos.length) nodo.replaceWith(...trozos, texto.slice(desde));
+    if (!trozos.length) continue;
+    // hay modelos que escriben la fuente como `código`
+    const codigo = nodo.parentElement?.closest('code');
+    if (!codigo) nodo.replaceWith(...trozos, texto.slice(desde));
+    else if (codigo.textContent.trim() === trozos[1].textContent) codigo.replaceWith(trozos[1]);
   }
   return molde.innerHTML;
 }
