@@ -150,3 +150,7 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .doc-chip small { color: var(--gray-500); }
 .doc-chip button { border: 0; background: none; cursor: pointer; color: var(--gray-500); }
 @media (max-width: 900px) { #sel-proyecto { max-width: 110px; } .barra-documentos { padding: 10px 14px; } }
+
+.nav-right button { white-space: nowrap; }
+@media (max-width: 1400px) { .titulo-sistema { display: none; } }
+@media (max-width: 900px) { .nav-right { gap: 6px; overflow-x: auto; min-width: 0; flex: 1; justify-content: flex-end; } #btn-historial { padding: 7px 8px; } }
