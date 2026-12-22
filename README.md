@@ -139,7 +139,7 @@ Detalle completo de cómo obtener y conectar cada una: [SETUP_APIS.md](SETUP_API
 
 ## Proyectos, documentos y operación
 
-- **Proyectos:** agrupan conversaciones, citas y documentos. Se eligen en la barra superior.
+- **Proyectos:** agrupan conversaciones, citas y documentos, con instrucciones y archivos propios que la IA usa en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos (en esta última, solo las instrucciones: los archivos se marcan). Vista en tarjetas o tabla; se eligen en la barra superior.
 - **Documentos:** sube varios PDF, Word o TXT y pregunta; cada dato indica su fuente. Si no caben, se envían las partes más relacionadas con la pregunta.
 - **Límite diario:** `DAILY_LIMIT` consultas por usuario (200).
 - **Copias:** `python scripts/respaldo.py`; a diario con `programar_respaldo.ps1`; restaurar en una base vacía con `python scripts/restaurar.py archivo.json`.

@@ -33,6 +33,8 @@ async def create_tables():
             await conn.execute(text(
                 f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS project_id INTEGER "
                 "REFERENCES projects(id) ON DELETE SET NULL"))
+        await conn.execute(text(
+            "ALTER TABLE projects ADD COLUMN IF NOT EXISTS instructions TEXT NOT NULL DEFAULT ''"))
         for columna in ("is_admin BOOLEAN NOT NULL DEFAULT FALSE",
                         "active BOOLEAN NOT NULL DEFAULT TRUE",
                         "last_login TIMESTAMPTZ"):

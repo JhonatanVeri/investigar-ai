@@ -94,15 +94,23 @@ def elegir(fragmentos: list[dict], pregunta: str, presupuesto: int = PRESUPUESTO
 
 
 class Consulta(BaseModel):
-    ids: list[int] = Field(min_length=1, max_length=20)
+    ids: list[int] = Field(default=[], max_length=20)
+    project_id: int | None = None  # todos los documentos del proyecto
     pregunta: str = Field(max_length=4000)
 
 
 @router.post("/context")
 async def contexto(data: Consulta, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
-    documentos = list(await db.scalars(
-        select(Document).where(Document.id.in_(data.ids), Document.user_id == user.id).order_by(Document.id)))
-    if len(documentos) != len(set(data.ids)):
+    q = select(Document).where(Document.user_id == user.id).order_by(Document.id)
+    if data.project_id is not None:
+        await proyecto_propio(db, data.project_id, user)
+        q = q.where(Document.project_id == data.project_id)
+    elif data.ids:
+        q = q.where(Document.id.in_(data.ids))
+    else:
+        raise HTTPException(422, "Indica documentos o un proyecto")
+    documentos = list(await db.scalars(q))
+    if data.project_id is None and len(documentos) != len(set(data.ids)):
         raise HTTPException(404, "Documento no encontrado")
     todos = _fragmentos(documentos)
     elegidos = elegir(todos, data.pregunta)
