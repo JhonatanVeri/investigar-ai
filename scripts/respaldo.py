@@ -23,10 +23,13 @@ from backend import models  # noqa: E402,F401
 async def volcar() -> dict:
     datos = {}
     async with engine.connect() as c:
-        existentes = set(await c.run_sync(lambda s: inspect(s).get_table_names()))
+        # una base sin actualizar puede no tener todas las tablas ni columnas
+        existentes = await c.run_sync(lambda s: {
+            t: {col["name"] for col in inspect(s).get_columns(t)} for t in inspect(s).get_table_names()})
         for tabla in Base.metadata.sorted_tables:
             if tabla.name in existentes:
-                datos[tabla.name] = [dict(f) for f in (await c.execute(select(tabla))).mappings()]
+                columnas = [col for col in tabla.columns if col.name in existentes[tabla.name]]
+                datos[tabla.name] = [dict(f) for f in (await c.execute(select(*columnas))).mappings()]
     return datos
 
 
