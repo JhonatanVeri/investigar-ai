@@ -1,4 +1,5 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy import text
 from sqlalchemy.orm import DeclarativeBase
 from backend.config import get_settings
 
@@ -6,7 +7,7 @@ settings = get_settings()
 
 engine = create_async_engine(
     settings.database_url,
-    echo=settings.app_env == "development",
+    echo=settings.sql_echo,
     pool_pre_ping=True,
 )
 
@@ -23,6 +24,19 @@ async def create_tables():
     async with engine.begin() as conn:
         from backend import models  # noqa: F401 — register all models
         await conn.run_sync(Base.metadata.create_all)
+        # create_all no agrega columnas a tablas que ya existían
+        for tabla in ("sessions", "citations"):
+            await conn.execute(text(
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS user_id INTEGER "
+                "REFERENCES users(id) ON DELETE CASCADE"))
+        for columna in ("is_admin BOOLEAN NOT NULL DEFAULT FALSE",
+                        "active BOOLEAN NOT NULL DEFAULT TRUE",
+                        "last_login TIMESTAMPTZ"):
+            await conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {columna}"))
+        # si ya había cuentas y ninguna administra, lo es la primera
+        await conn.execute(text(
+            "UPDATE users SET is_admin = TRUE WHERE id = (SELECT min(id) FROM users) "
+            "AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin)"))
 
 
 async def get_db():

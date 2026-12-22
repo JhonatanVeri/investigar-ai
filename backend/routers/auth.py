@@ -1,0 +1,110 @@
+import time
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.auth import (COOKIE, DURACION, cifrar, coincide, crear_token, leer_usuario,
+                          mismo_origen, usuario_actual, validar_clave, validar_usuario)
+from backend.db.database import get_db
+from backend.models import Citation, Session, User
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+LOCALES = {"127.0.0.1", "::1"}
+MAX_INTENTOS, VENTANA = 5, 300
+_fallos: dict[str, list[float]] = {}
+
+
+class Credenciales(BaseModel):
+    usuario: str = Field(max_length=64)
+    clave: str = Field(max_length=200)
+
+
+def _entrar(respuesta: Response, request: Request, usuario: User):
+    respuesta.set_cookie(COOKIE, crear_token(usuario), max_age=DURACION, httponly=True,
+                         samesite="strict", secure=request.url.scheme == "https")
+
+
+async def _hay_usuarios(db: AsyncSession) -> bool:
+    return bool(await db.scalar(select(func.count()).select_from(User)))
+
+
+@router.get("/estado")
+async def estado(request: Request, db: AsyncSession = Depends(get_db)):
+    usuario = await leer_usuario(request, db)
+    primera = not usuario and not await _hay_usuarios(db)
+    return {"usuario": usuario.username if usuario else None, "primera_vez": primera,
+            "admin": bool(usuario and usuario.is_admin)}
+
+
+@router.post("/registro", dependencies=[Depends(mismo_origen)])
+async def registro(data: Credenciales, request: Request, response: Response,
+                   db: AsyncSession = Depends(get_db)):
+    """Solo crea la PRIMERA cuenta y solo desde este equipo."""
+    if request.client.host not in LOCALES:
+        raise HTTPException(403, "La primera cuenta se crea desde el equipo del servidor")
+    if await _hay_usuarios(db):
+        raise HTTPException(403, "El registro está cerrado")
+    nombre = validar_usuario(data.usuario)
+    validar_clave(data.clave)
+    usuario = User(username=nombre, password_hash=cifrar(data.clave), is_admin=True,
+                   last_login=datetime.now(timezone.utc))
+    db.add(usuario)
+    await db.flush()
+    # el historial que ya existía pasa a la primera cuenta
+    for modelo in (Session, Citation):
+        await db.execute(update(modelo).where(modelo.user_id.is_(None)).values(user_id=usuario.id))
+    await db.commit()
+    _entrar(response, request, usuario)
+    return {"usuario": usuario.username}
+
+
+@router.post("/login", dependencies=[Depends(mismo_origen)])
+async def login(data: Credenciales, request: Request, response: Response,
+                db: AsyncSession = Depends(get_db)):
+    origen, ahora = request.client.host, time.time()
+    recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
+    if len(recientes) >= MAX_INTENTOS:
+        raise HTTPException(429, "Demasiados intentos. Espera 5 minutos")
+    _fallos[origen] = recientes + [ahora]  # se cuenta antes de verificar
+    usuario = await db.scalar(select(User).where(User.username == data.usuario.strip().lower()))
+    if not usuario or not coincide(data.clave, usuario.password_hash):
+        raise HTTPException(401, "Usuario o contraseña incorrectos")
+    if not usuario.active:
+        raise HTTPException(403, "Tu cuenta está desactivada. Habla con el administrador")
+    _fallos.pop(origen, None)
+    usuario.last_login = datetime.now(timezone.utc)
+    await db.commit()
+    _entrar(response, request, usuario)
+    return {"usuario": usuario.username}
+
+
+@router.post("/logout", dependencies=[Depends(mismo_origen)])
+async def logout(response: Response):
+    response.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+class CambioClave(BaseModel):
+    actual: str = Field(max_length=200)
+    nueva: str = Field(max_length=200)
+
+
+@router.post("/clave")
+async def cambiar_clave(data: CambioClave, request: Request, response: Response,
+                        usuario: User = Depends(usuario_actual), db: AsyncSession = Depends(get_db)):
+    origen, ahora = f"clave:{usuario.id}", time.time()
+    recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
+    if len(recientes) >= MAX_INTENTOS:
+        raise HTTPException(429, "Demasiados intentos. Espera 5 minutos")
+    if not coincide(data.actual, usuario.password_hash):
+        _fallos[origen] = recientes + [ahora]
+        raise HTTPException(400, "La contraseña actual no es correcta")
+    validar_clave(data.nueva)
+    _fallos.pop(origen, None)
+    usuario.password_hash = cifrar(data.nueva)
+    await db.commit()
+    _entrar(response, request, usuario)  # las demás sesiones quedan cerradas
+    return {"ok": True}

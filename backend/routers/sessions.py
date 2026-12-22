@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.db.database import get_db
-from backend.models import Session, Message
+from backend.auth import usuario_actual
+from backend.models import Session, Message, User
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -18,18 +19,18 @@ def utcnow() -> datetime:
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
 class MessageIn(BaseModel):
-    role: str
-    content: str
-    provider: str = "gemini"
+    role: str = Field(max_length=16)
+    content: str = Field(max_length=200_000)
+    provider: str = Field(default="gemini", max_length=32)
 
 
 class SessionCreate(BaseModel):
-    tab: str = "chat"
-    title: str = "Nueva conversación"
+    tab: str = Field(default="chat", max_length=32)
+    title: str = Field(default="Nueva conversación", max_length=256)
 
 
 class SessionUpdate(BaseModel):
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=256)
 
 
 class MessageSchema(BaseModel):
@@ -59,8 +60,9 @@ class SessionSchema(BaseModel):
 
 @router.get("", response_model=list[SessionSchema])
 @router.get("/", response_model=list[SessionSchema], include_in_schema=False)
-async def list_sessions(tab: str | None = None, db: AsyncSession = Depends(get_db)):
-    q = select(Session).options(selectinload(Session.messages)).order_by(Session.updated_at.desc())
+async def list_sessions(tab: str | None = None, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
+    q = select(Session).options(selectinload(Session.messages)).where(Session.user_id == user.id).order_by(Session.updated_at.desc())
     if tab:
         q = q.where(Session.tab == tab)
     result = await db.execute(q)
@@ -69,8 +71,9 @@ async def list_sessions(tab: str | None = None, db: AsyncSession = Depends(get_d
 
 @router.post("", response_model=SessionSchema, status_code=201)
 @router.post("/", response_model=SessionSchema, status_code=201, include_in_schema=False)
-async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)):
-    session = Session(tab=data.tab, title=data.title)
+async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
+    session = Session(tab=data.tab, title=data.title, user_id=user.id)
     db.add(session)
     await db.commit()
     result = await db.execute(
@@ -81,9 +84,10 @@ async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)
 
 @router.get("/{session_id}", response_model=SessionSchema)
 @router.get("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
-async def get_session(session_id: int, db: AsyncSession = Depends(get_db)):
+async def get_session(session_id: int, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
     result = await db.execute(
-        select(Session).options(selectinload(Session.messages)).where(Session.id == session_id)
+        select(Session).options(selectinload(Session.messages)).where(Session.id == session_id, Session.user_id == user.id)
     )
     session = result.scalar_one_or_none()
     if not session:
@@ -93,9 +97,10 @@ async def get_session(session_id: int, db: AsyncSession = Depends(get_db)):
 
 @router.patch("/{session_id}", response_model=SessionSchema)
 @router.patch("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
-async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession = Depends(get_db)):
+async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
     result = await db.execute(
-        select(Session).options(selectinload(Session.messages)).where(Session.id == session_id)
+        select(Session).options(selectinload(Session.messages)).where(Session.id == session_id, Session.user_id == user.id)
     )
     session = result.scalar_one_or_none()
     if not session:
@@ -112,15 +117,17 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
 
 @router.delete("/{session_id}", status_code=204)
 @router.delete("/{session_id}/", status_code=204, include_in_schema=False)
-async def delete_session(session_id: int, db: AsyncSession = Depends(get_db)):
-    await db.execute(delete(Session).where(Session.id == session_id))
+async def delete_session(session_id: int, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
+    await db.execute(delete(Session).where(Session.id == session_id, Session.user_id == user.id))
     await db.commit()
 
 
 @router.post("/{session_id}/messages", response_model=MessageSchema, status_code=201)
 @router.post("/{session_id}/messages/", response_model=MessageSchema, status_code=201, include_in_schema=False)
-async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Session).where(Session.id == session_id))
+async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
+    result = await db.execute(select(Session).where(Session.id == session_id, Session.user_id == user.id))
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
@@ -137,8 +144,9 @@ async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depen
 
 @router.get("/{session_id}/messages", response_model=list[MessageSchema])
 @router.get("/{session_id}/messages/", response_model=list[MessageSchema], include_in_schema=False)
-async def get_messages(session_id: int, db: AsyncSession = Depends(get_db)):
+async def get_messages(session_id: int, db: AsyncSession = Depends(get_db),
+                  user: User = Depends(usuario_actual)):
     result = await db.execute(
-        select(Message).where(Message.session_id == session_id).order_by(Message.id)
+        select(Message).join(Session).where(Message.session_id == session_id, Session.user_id == user.id).order_by(Message.id)
     )
     return result.scalars().all()

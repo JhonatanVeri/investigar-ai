@@ -1,0 +1,145 @@
+"""Lee PDF/Word/TXT y genera documentos Word con formato APA 7."""
+import io
+import re
+import zipfile
+
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from pypdf import PdfReader
+
+router = APIRouter(prefix="/api/docs", tags=["docs"])
+MAX_BYTES = 10 * 1024 * 1024
+MAX_XML, MAX_EXPANDIDO, MAX_PAGINAS = 20 * 1024 * 1024, 100 * 1024 * 1024, 500
+
+
+def _revisar_docx(datos: bytes):
+    """Un .docx es un zip: se comprueba cuánto ocupa antes de abrirlo."""
+    partes = zipfile.ZipFile(io.BytesIO(datos)).infolist()
+    xml = sum(p.file_size for p in partes if p.filename.endswith((".xml", ".rels")))
+    if xml > MAX_XML or sum(p.file_size for p in partes) > MAX_EXPANDIDO:
+        raise HTTPException(413, "El documento es demasiado grande al descomprimirlo")
+XML_INVALIDO = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+@router.post("/extract")
+async def extract(file: UploadFile = File(...)):
+    datos = await file.read(MAX_BYTES + 1)
+    if len(datos) > MAX_BYTES:
+        raise HTTPException(413, "El archivo supera 10 MB")
+    nombre = (file.filename or "").lower()
+    try:
+        if nombre.endswith(".pdf"):
+            lector = PdfReader(io.BytesIO(datos))
+            if len(lector.pages) > MAX_PAGINAS:
+                raise HTTPException(413, f"El PDF supera {MAX_PAGINAS} páginas")
+            paginas = [p.extract_text() or "" for p in lector.pages]
+            # un salto simple dentro del PDF es solo fin de renglón
+            texto = "\n\n".join(re.sub(r"(?<![.:!?])\n", " ", p) for p in paginas)
+        elif nombre.endswith(".docx"):
+            _revisar_docx(datos)
+            texto = "\n\n".join(p.text for p in Document(io.BytesIO(datos)).paragraphs if p.text.strip())
+        elif nombre.endswith(".txt"):
+            texto = datos.decode("utf-8", errors="replace")
+        else:
+            raise HTTPException(415, "Usa un archivo PDF, DOCX o TXT")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(422, "No se pudo leer el archivo (¿dañado o con contraseña?)")
+    if not texto.strip():
+        raise HTTPException(422, "El archivo no tiene texto; si es un escaneo, necesita OCR")
+    return {"texto": texto.strip()}
+
+
+class ExportRequest(BaseModel):
+    markdown: str = Field(default="", max_length=200_000)
+    referencias: list[str] = Field(default_factory=list, max_length=200)
+
+
+def _con_formato(parrafo, texto: str):
+    """Aplica **negrita** y *cursiva* de Markdown."""
+    for parte in re.split(r"(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)", texto):
+        if parte.startswith("**") and parte.endswith("**") and len(parte) > 4:
+            parrafo.add_run(parte[2:-2]).bold = True
+        elif parte.startswith("*") and parte.endswith("*") and len(parte) > 2:
+            parrafo.add_run(parte[1:-1]).italic = True
+        elif parte:
+            parrafo.add_run(parte)
+
+
+def _numerar_paginas(seccion):
+    p = seccion.header.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    campo = OxmlElement("w:fldSimple")
+    campo.set(qn("w:instr"), "PAGE")
+    p._p.append(campo)
+
+
+def construir(markdown: str, referencias: list[str]) -> bytes:
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Inches(8.5), Inches(11)
+    sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = Inches(1)
+    _numerar_paginas(sec)
+
+    for nombre in ("Normal", "Heading 1", "Heading 2", "Heading 3", "List Bullet", "List Number"):
+        estilo = doc.styles[nombre]
+        estilo.font.name, estilo.font.size = "Times New Roman", Pt(12)
+        fuentes = estilo.element.get_or_add_rPr().find(qn("w:rFonts"))
+        for atributo in list(fuentes.attrib):  # quita la fuente del tema
+            del fuentes.attrib[atributo]
+        for atributo in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+            fuentes.set(qn(atributo), "Times New Roman")
+        estilo.font.color.rgb = RGBColor(0, 0, 0)
+        f = estilo.paragraph_format
+        f.line_spacing, f.space_before, f.space_after = 2, Pt(0), Pt(0)
+
+    for linea in XML_INVALIDO.sub("", markdown).split("\n"):
+        linea = linea.strip()
+        if not linea or re.fullmatch(r"[-_*]{3,}|\|?[\s:|-]+\|?", linea):
+            continue
+        if m := re.match(r"(#{1,6})\s+(.*)", linea):
+            nivel = min(len(m[1]), 3)
+            p = doc.add_heading(m[2].strip("*"), level=nivel)
+            if nivel == 1:
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        elif m := re.match(r"[-*•]\s+(.*)", linea):
+            _con_formato(doc.add_paragraph(style="List Bullet"), m[1])
+        elif m := re.match(r"\d+[.)]\s+(.*)", linea):
+            _con_formato(doc.add_paragraph(style="List Number"), m[1])
+        else:
+            p = doc.add_paragraph()
+            p.paragraph_format.first_line_indent = Inches(0.5)
+            _con_formato(p, linea)
+
+    if referencias:
+        titulo = doc.add_heading("Referencias", level=1)
+        titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if markdown.strip():
+            titulo.paragraph_format.page_break_before = True
+        for ref in sorted(referencias, key=str.casefold):
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.5)
+            p.paragraph_format.first_line_indent = Inches(-0.5)
+            _con_formato(p, XML_INVALIDO.sub("", ref))
+
+    salida = io.BytesIO()
+    doc.save(salida)
+    return salida.getvalue()
+
+
+@router.post("/export")
+async def export(data: ExportRequest):
+    if not data.markdown.strip() and not data.referencias:
+        raise HTTPException(400, "No hay contenido para exportar")
+    return Response(
+        construir(data.markdown, data.referencias),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": 'attachment; filename="documento.docx"'},
+    )

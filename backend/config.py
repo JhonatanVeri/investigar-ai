@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+from pathlib import Path
 
 
 class Settings(BaseSettings):
@@ -9,6 +10,20 @@ class Settings(BaseSettings):
     secret_key: str = "dev-secret"
     app_env: str = "development"
     allowed_origins: str = "http://localhost:3000,http://localhost:8080"
+    allowed_hosts: str = "localhost,127.0.0.1"
+    sql_echo: bool = False
+    lan_host: str = ""  # lo define start-red.ps1
+    expose_docs: bool = False
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
+        # El .env del proyecto tiene prioridad sobre las variables del sistema.
+        # En un despliegue no hay .env y se usan las variables de entorno.
+        return init_settings, dotenv_settings, env_settings, file_secret_settings
+
+    @property
+    def hosts(self) -> list[str]:
+        return [h.strip() for h in f"{self.allowed_hosts},{self.lan_host}".split(",") if h.strip()]
 
     @property
     def origins(self) -> list[str]:
@@ -16,7 +31,7 @@ class Settings(BaseSettings):
         return items or ["*"]
 
     class Config:
-        env_file = ".env"
+        env_file = str(Path(__file__).resolve().parent.parent / ".env")
         env_file_encoding = "utf-8"
 
 

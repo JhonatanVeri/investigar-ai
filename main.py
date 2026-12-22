@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pathlib import Path
 
+from backend.auth import usuario_actual
 from backend.config import get_settings
 from backend.db.database import create_tables
-from backend.routers import sessions, citations, config as config_router
+from backend.routers import sessions, admin, auth, citations, docs, llm, verify, config as config_router
 
 settings = get_settings()
 
@@ -17,7 +19,7 @@ async def lifespan(app: FastAPI):
     try:
         await create_tables()
     except Exception as e:
-        print(f"⚠️ Advertencia al verificar base de datos al inicio: {e}")
+        print(f"AVISO: Advertencia al verificar base de datos al inicio: {e}")
     yield
 
 
@@ -26,7 +28,41 @@ app = FastAPI(
     version="1.0.0",
     description="Backend — FastAPI + PostgreSQL",
     lifespan=lifespan,
+    docs_url="/docs" if settings.expose_docs else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.expose_docs else None,
 )
+
+# ── SEGURIDAD ─────────────────────────────────────────────────────────────────
+MAX_CUERPO = 25 * 1024 * 1024
+CABECERAS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    # 'unsafe-inline' hace falta por los onclick del HTML
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+        "img-src 'self' data: blob:; connect-src 'self' https://export.arxiv.org; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    ),
+}
+
+
+@app.middleware("http")
+async def proteger(request, call_next):
+    largo = request.headers.get("content-length", "")
+    if request.method in ("POST", "PATCH", "PUT") and not largo.isdigit():
+        return JSONResponse({"detail": "Falta Content-Length"}, status_code=411)
+    if largo.isdigit() and int(largo) > MAX_CUERPO:
+        return JSONResponse({"detail": "Petición demasiado grande"}, status_code=413)
+    respuesta = await call_next(request)
+    respuesta.headers.update(CABECERAS)
+    return respuesta
+
+
+# Rechaza nombres de dominio ajenos (evita DNS rebinding)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.hosts)
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
 origins = settings.origins
@@ -42,7 +78,12 @@ app.add_middleware(
 # ── ROUTERS ───────────────────────────────────────────────────────────────────
 app.include_router(sessions.router)
 app.include_router(citations.router)
-app.include_router(config_router.router)
+app.include_router(auth.router)
+app.include_router(admin.router)
+app.include_router(config_router.router, dependencies=[Depends(usuario_actual)])
+app.include_router(llm.router)
+app.include_router(verify.router, dependencies=[Depends(usuario_actual)])
+app.include_router(docs.router, dependencies=[Depends(usuario_actual)])
 
 
 @app.get("/health", tags=["health"])
