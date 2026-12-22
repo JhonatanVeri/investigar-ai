@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/unip.css?v=9">
+  <link rel="stylesheet" href="/static/unip.css?v=11">
 </head>
 <body>
 
@@ -23,6 +23,7 @@
       <button class="nav-tab" id="nav-inicio" title="Inicio" onclick="irA('inicio')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Inicio</span></button>
       <div class="nav-grupo">Investigar</div>
       <button class="nav-tab" id="nav-chat" title="Chat" onclick="irA('chat')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Chat</span></button>
+      <button class="nav-tab" id="nav-proyectos" title="Proyectos" onclick="abrirProyectos()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>Proyectos</span></button>
       <button class="nav-tab" id="nav-documentos" title="Documentos" onclick="irA('documentos')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v16H4zM10 4h5v16h-5zM15.5 5.2l4-1 3.5 15-4 1z"/></svg><span>Documentos</span></button>
       <button class="nav-tab" id="nav-deepsearch" title="Deep Search" onclick="irA('deepsearch')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Deep Search</span></button>
       <button class="nav-tab" id="nav-agente" title="Agente" onclick="irA('agente')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M2 13h3M19 13h3"/></svg><span>Agente</span></button>
@@ -383,6 +384,19 @@
       </div>
     </div>
 
+    <!-- PROYECTOS -->
+    <div id="tab-proyectos" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+      <div class="chat-header">
+        <div class="chat-title">Proyectos</div>
+        <div class="chat-header-actions">
+          <button class="btn-header-action" id="vista-tarjetas" onclick="cambiarVista('tarjetas')">▦ Tarjetas</button>
+          <button class="btn-header-action" id="vista-tabla" onclick="cambiarVista('tabla')">☰ Tabla</button>
+          <button class="btn-search" onclick="editarProyecto()">Nuevo proyecto</button>
+        </div>
+      </div>
+      <div class="panel-content"><div id="lista-proyectos"></div></div>
+    </div>
+
     <!-- USUARIOS -->
     <div id="tab-usuarios" class="tab-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden">
       <div class="chat-header"><div class="chat-title">Usuarios</div></div>
@@ -400,18 +414,26 @@
 </div>
 
 <div class="overlay" id="modal-proyectos">
-  <div class="modal">
-    <div class="modal-title">Proyectos de investigación</div>
-    <div class="modal-sub">Lo que crees con un proyecto seleccionado queda dentro de él.</div>
-    <div id="lista-proyectos"></div>
-    <form onsubmit="crearProyecto(event)" style="display:flex;gap:8px">
-      <input class="modal-input" name="nombre" placeholder="Nombre del proyecto nuevo" required maxlength="120">
-      <button class="btn-save" type="submit" style="height:40px">Crear</button>
+  <div class="modal modal-proyecto">
+    <div class="modal-title" id="titulo-proyecto">Proyecto</div>
+    <div class="modal-sub">La IA sigue las instrucciones y consulta los archivos en todo lo que hagas dentro del proyecto.</div>
+    <form id="form-proyecto" onsubmit="guardarProyecto(event)">
+      <label class="modal-label">Nombre</label>
+      <input class="modal-input" name="nombre" required maxlength="120">
+      <label class="modal-label">Instrucciones</label>
+      <textarea class="modal-input" name="instrucciones" rows="6" maxlength="8000" placeholder="Ejemplo: eres mi asesor de tesis, responde en APA 7 y cuestiona mis argumentos."></textarea>
+      <div id="archivos-proyecto">
+        <label class="modal-label">Archivos</label>
+        <div id="lista-archivos"></div>
+        <button type="button" class="arxiv-btn" onclick="document.getElementById('archivo-proyecto').click()">📎 Subir archivos</button>
+        <input type="file" id="archivo-proyecto" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event, editando).then(pintarArchivos)">
+      </div>
+      <div class="modal-btns">
+        <button type="button" class="btn-cancel" id="btn-mover" onclick="moverConversacion()" hidden>Mover aquí la conversación abierta</button>
+        <button type="button" class="btn-cancel" onclick="closeModal('proyectos')">Cerrar</button>
+        <button type="submit" class="btn-save">Guardar</button>
+      </div>
     </form>
-    <div class="modal-btns">
-      <button class="btn-cancel" id="btn-mover" onclick="moverConversacion()" hidden></button>
-      <button class="btn-cancel" onclick="closeModal('proyectos')">Cerrar</button>
-    </div>
   </div>
 </div>
 
@@ -469,11 +491,11 @@
 <input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
 <div class="toast" id="toast"></div>
 
-<script src="/static/app.js?v=4.2"></script>
+<script src="/static/app.js?v=5.0"></script>
 <script src="/static/verificar.js?v=1.1"></script>
 <script src="/static/shell.js?v=3.0"></script>
 <script src="/static/admin.js?v=1.1"></script>
-<script src="/static/proyectos.js?v=1.1"></script>
+<script src="/static/proyectos.js?v=2.1"></script>
 <script src="/static/login.js?v=3.0"></script>
 <script src="/static/detector.js?v=2.1"></script>
 </body>

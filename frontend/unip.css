@@ -158,3 +158,21 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 /* En pantallas bajas el menú se compacta y muestra que se puede desplazar */
 #side nav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }
 @media (max-height: 900px) { #side .nav-tab { padding: 7px 14px; margin: 1px 0; } }
+
+/* Vista de proyectos: tarjetas o tabla */
+.rejilla-proyectos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.rejilla-proyectos .arxiv-card { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.rejilla-proyectos .arxiv-card-abstract { flex: 1; }
+.tabla-proyectos { overflow-x: auto; background: #fff; border: 1px solid var(--gray-200); border-radius: 18px; }
+.tabla-proyectos table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabla-proyectos th, .tabla-proyectos td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--gray-200); }
+.tabla-proyectos tr:last-child td { border-bottom: 0; }
+.tabla-proyectos .acciones { white-space: nowrap; text-align: right; }
+#vista-tarjetas.active, #vista-tabla.active { background: var(--gray-100); font-weight: 700; }
+.modal-proyecto { max-width: 560px; max-height: 92vh; overflow-y: auto; }
+.modal-proyecto textarea { resize: vertical; height: auto; font-family: inherit; }
+#lista-archivos { max-height: 22vh; overflow-y: auto; margin-bottom: 8px; }
+#archivos-proyecto { margin-bottom: 16px; }
+#archivos-proyecto[hidden] { display: none; }
+.modal-proyecto .modal-btns { flex-wrap: wrap; }
+.tabla-proyectos .acciones button { display: inline-block; width: auto; margin-left: 6px; }

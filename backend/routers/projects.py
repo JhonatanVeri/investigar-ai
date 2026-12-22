@@ -1,18 +1,28 @@
 """Proyectos de investigación: agrupan conversaciones, citas y documentos."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import usuario_actual
 from backend.db.database import get_db
-from backend.models import Project, User
+from backend.models import Citation, Document, Project, Session, User
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+    instructions: str = Field(default="", max_length=8000)
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    instructions: str | None = Field(default=None, max_length=8000)
+
+
+def _ficha(p: Project, **cuentas) -> dict:
+    return {"id": p.id, "name": p.name, "instructions": p.instructions, **cuentas}
 
 
 async def proyecto_propio(db: AsyncSession, project_id: int | None, user: User) -> Project | None:
@@ -27,25 +37,31 @@ async def proyecto_propio(db: AsyncSession, project_id: int | None, user: User) 
 
 @router.get("")
 async def listar(db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
-    filas = await db.scalars(select(Project).where(Project.user_id == user.id).order_by(Project.name))
-    return [{"id": p.id, "name": p.name} for p in filas]
+    cuentas = {}
+    for clave, modelo in (("conversaciones", Session), ("documentos", Document), ("citas", Citation)):
+        filas = await db.execute(select(modelo.project_id, func.count())
+                                 .where(modelo.user_id == user.id).group_by(modelo.project_id))
+        cuentas[clave] = dict(filas.all())
+    proyectos = await db.scalars(select(Project).where(Project.user_id == user.id).order_by(Project.name))
+    return [_ficha(p, **{clave: n.get(p.id, 0) for clave, n in cuentas.items()}) for p in proyectos]
 
 
 @router.post("", status_code=201)
 async def crear(data: ProjectIn, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
-    proyecto = Project(user_id=user.id, name=data.name.strip())
+    proyecto = Project(user_id=user.id, name=data.name.strip(), instructions=data.instructions.strip())
     db.add(proyecto)
     await db.commit()
-    return {"id": proyecto.id, "name": proyecto.name}
+    return _ficha(proyecto)
 
 
 @router.patch("/{project_id}")
-async def renombrar(project_id: int, data: ProjectIn, db: AsyncSession = Depends(get_db),
-                    user: User = Depends(usuario_actual)):
+async def editar(project_id: int, data: ProjectUpdate, db: AsyncSession = Depends(get_db),
+                 user: User = Depends(usuario_actual)):
     proyecto = await proyecto_propio(db, project_id, user)
-    proyecto.name = data.name.strip()
+    for campo, valor in data.model_dump(exclude_none=True).items():
+        setattr(proyecto, campo, valor.strip())
     await db.commit()
-    return {"id": proyecto.id, "name": proyecto.name}
+    return _ficha(proyecto)
 
 
 @router.delete("/{project_id}", status_code=204)

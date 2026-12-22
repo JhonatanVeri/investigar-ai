@@ -62,3 +62,19 @@ def test_si_no_cabe_se_eligen_las_partes_relacionadas():
     elegidos = elegir(relleno + [clave, otro], "¿qué hace la cuantización?", presupuesto=2000)
     assert clave in elegidos and otro in elegidos
     assert sum(len(f["texto"]) for f in elegidos) <= 2000
+
+
+def test_instrucciones_y_archivos_del_proyecto(admin, usuario):
+    p = admin.post("/api/projects", json={"name": "Tesis", "instructions": "Responde en APA"}).json()["id"]
+    admin.patch(f"/api/projects/{p}", json={"name": "Tesis 2"})
+    _subir(admin, "dentro.txt", "dato del proyecto", p)
+    _subir(admin, "fuera.txt", "otro dato")
+
+    ficha = admin.get("/api/projects").json()[0]
+    assert (ficha["name"], ficha["instructions"], ficha["documentos"]) == ("Tesis 2", "Responde en APA", 1)
+
+    r = admin.post("/api/documents/context", json={"project_id": p, "pregunta": "dato"}).json()
+    assert "dentro.txt" in r["contexto"] and "fuera.txt" not in r["contexto"]
+    assert admin.post("/api/documents/context", json={"pregunta": "dato"}).status_code == 422
+    assert usuario.post("/api/documents/context", json={"project_id": p, "pregunta": "x"}).status_code == 404
+    assert usuario.patch(f"/api/projects/{p}", json={"instructions": "otra"}).status_code == 404
