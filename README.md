@@ -54,6 +54,88 @@ Para más detalle de arquitectura (patrón de proveedores LLM, flujo de datos, c
 
 ---
 
+## Arquitectura de alto nivel
+
+```mermaid
+flowchart LR
+    U["Navegador<br/>HTML, CSS y JavaScript"] --> API["FastAPI<br/>sirve la SPA y la API"]
+    API --> DB[("PostgreSQL")]
+    API -->|"principal"| G["Gemini"]
+    API -->|"respaldo"| Q["Groq"]
+    API --> X["arXiv y Crossref"]
+```
+
+## Modelo entidad-relación
+
+```mermaid
+erDiagram
+    citations {
+        integer id PK
+        integer user_id FK
+        integer project_id FK
+        text title
+        text apa
+        text ieee
+        varchar arxiv_id
+        datetime created_at
+    }
+    documents {
+        integer id PK
+        integer user_id FK
+        integer project_id FK
+        varchar name
+        json pages
+        integer words
+        datetime created_at
+    }
+    messages {
+        integer id PK
+        integer session_id FK
+        varchar role
+        text content
+        varchar provider
+        datetime created_at
+    }
+    projects {
+        integer id PK
+        integer user_id FK
+        varchar name
+        datetime created_at
+    }
+    sessions {
+        integer id PK
+        integer user_id FK
+        integer project_id FK
+        varchar tab
+        varchar title
+        datetime created_at
+        datetime updated_at
+    }
+    usage {
+        integer user_id PK, FK
+        date day PK
+        integer count
+    }
+    users {
+        integer id PK
+        varchar username
+        varchar password_hash
+        boolean is_admin
+        boolean active
+        datetime last_login
+        datetime created_at
+    }
+    projects |o--o{ citations : "project_id"
+    projects |o--o{ documents : "project_id"
+    projects |o--o{ sessions : "project_id"
+    sessions ||--o{ messages : "session_id"
+    users |o--o{ citations : "user_id"
+    users |o--o{ sessions : "user_id"
+    users ||--o{ documents : "user_id"
+    users ||--o{ projects : "user_id"
+    users ||--o{ usage : "user_id"
+```
+
 ## Inicio rápido
 
 ### 1. Prerrequisitos
