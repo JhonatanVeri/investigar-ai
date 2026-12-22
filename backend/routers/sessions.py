@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from backend.db.database import get_db
 from backend.auth import usuario_actual
 from backend.models import Session, Message, User
+from backend.routers.projects import proyecto_propio
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -27,10 +28,12 @@ class MessageIn(BaseModel):
 class SessionCreate(BaseModel):
     tab: str = Field(default="chat", max_length=32)
     title: str = Field(default="Nueva conversación", max_length=256)
+    project_id: int | None = None
 
 
 class SessionUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=256)
+    project_id: int | None = None
 
 
 class MessageSchema(BaseModel):
@@ -46,6 +49,7 @@ class MessageSchema(BaseModel):
 
 class SessionSchema(BaseModel):
     id: int
+    project_id: int | None = None
     tab: str
     title: str
     created_at: datetime
@@ -60,11 +64,13 @@ class SessionSchema(BaseModel):
 
 @router.get("", response_model=list[SessionSchema])
 @router.get("/", response_model=list[SessionSchema], include_in_schema=False)
-async def list_sessions(tab: str | None = None, db: AsyncSession = Depends(get_db),
+async def list_sessions(tab: str | None = None, project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     q = select(Session).options(selectinload(Session.messages)).where(Session.user_id == user.id).order_by(Session.updated_at.desc())
     if tab:
         q = q.where(Session.tab == tab)
+    if project_id is not None:
+        q = q.where(Session.project_id == project_id)
     result = await db.execute(q)
     return result.scalars().all()
 
@@ -73,7 +79,8 @@ async def list_sessions(tab: str | None = None, db: AsyncSession = Depends(get_d
 @router.post("/", response_model=SessionSchema, status_code=201, include_in_schema=False)
 async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    session = Session(tab=data.tab, title=data.title, user_id=user.id)
+    await proyecto_propio(db, data.project_id, user)
+    session = Session(tab=data.tab, title=data.title, user_id=user.id, project_id=data.project_id)
     db.add(session)
     await db.commit()
     result = await db.execute(
@@ -107,6 +114,9 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
     if data.title is not None:
         session.title = data.title
+    if "project_id" in data.model_fields_set:  # null la saca del proyecto
+        await proyecto_propio(db, data.project_id, user)
+        session.project_id = data.project_id
     session.updated_at = utcnow()
     await db.commit()
     result = await db.execute(

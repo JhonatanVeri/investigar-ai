@@ -137,3 +137,16 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .form-usuario .modal-input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
 
 @media (max-width: 600px) { .titulo-sistema { display: none; } .nav-right .btn-header-action { white-space: nowrap; padding: 7px 10px; } }
+
+/* Proyectos y documentos */
+#sel-proyecto { max-width: 200px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--gray-200); background: #fff; font: 500 12px 'Poppins', sans-serif; color: var(--black); }
+.fila-proyecto { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--gray-200); font-size: 13px; }
+.fila-proyecto span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#lista-proyectos { max-height: 40vh; overflow-y: auto; margin-bottom: 12px; }
+.barra-documentos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 28px; max-height: 150px; overflow-y: auto; background: #fff; border-bottom: 1px solid var(--gray-200); flex-shrink: 0; }
+#lista-documentos { display: contents; }
+.doc-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--gray-200); border-radius: 10px; font-size: 12px; cursor: pointer; }
+.doc-chip span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-chip small { color: var(--gray-500); }
+.doc-chip button { border: 0; background: none; cursor: pointer; color: var(--gray-500); }
+@media (max-width: 900px) { #sel-proyecto { max-width: 110px; } .barra-documentos { padding: 10px 14px; } }
