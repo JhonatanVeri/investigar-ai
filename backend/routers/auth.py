@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import (COOKIE, DURACION, cifrar, coincide, crear_token, leer_usuario,
                           mismo_origen, usuario_actual, validar_clave, validar_usuario)
+from backend.config import get_settings
 from backend.db.database import get_db
 from backend.models import Citation, Session, User
 
@@ -24,7 +25,7 @@ class Credenciales(BaseModel):
 
 def _entrar(respuesta: Response, request: Request, usuario: User):
     respuesta.set_cookie(COOKIE, crear_token(usuario), max_age=DURACION, httponly=True,
-                         samesite="strict", secure=request.url.scheme == "https")
+                         samesite="strict", secure=get_settings().cookie_secure or request.url.scheme == "https")
 
 
 async def _hay_usuarios(db: AsyncSession) -> bool:
@@ -43,7 +44,7 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)):
 async def registro(data: Credenciales, request: Request, response: Response,
                    db: AsyncSession = Depends(get_db)):
     """Solo crea la PRIMERA cuenta y solo desde este equipo."""
-    if request.client.host not in LOCALES:
+    if not get_settings().web_registration or request.client.host not in LOCALES:
         raise HTTPException(403, "La primera cuenta se crea desde el equipo del servidor")
     if await _hay_usuarios(db):
         raise HTTPException(403, "El registro está cerrado")
@@ -64,7 +65,7 @@ async def registro(data: Credenciales, request: Request, response: Response,
 @router.post("/login", dependencies=[Depends(mismo_origen)])
 async def login(data: Credenciales, request: Request, response: Response,
                 db: AsyncSession = Depends(get_db)):
-    origen, ahora = request.client.host, time.time()
+    origen, ahora = f"{request.client.host}:{data.usuario.strip().lower()}", time.time()
     recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
     if len(recientes) >= MAX_INTENTOS:
         raise HTTPException(429, "Demasiados intentos. Espera 5 minutos")

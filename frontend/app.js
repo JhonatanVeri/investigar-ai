@@ -427,7 +427,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   }
 
   if (!r.ok) {
-    const errorMsg = d.error?.message || r.statusText || `Código ${r.status}`;
+    const errorMsg = d.error?.message || d.detail || r.statusText || `Código ${r.status}`;
     throw new Error(`${r.status}: ${errorMsg}`);
   }
 
@@ -478,7 +478,7 @@ async function _callGroq(systemPrompt, messages, onText) {
         return { text, sources: [] };
       }
       const d = await r.json();
-      if (d.error) throw new Error(d.error.message);
+      if (d.error || !r.ok) throw new Error(d.error?.message || d.detail || `Error ${r.status}`);
       groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
       return { text: d.choices?.[0]?.message?.content || '', sources: [] };
     } catch (err) {

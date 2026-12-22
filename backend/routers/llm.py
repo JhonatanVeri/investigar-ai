@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from backend.auth import usuario_actual
+from backend.limite import contar_consulta
 from backend.config import get_settings
 
 
@@ -56,7 +57,7 @@ async def _transmitir(url: str, headers: dict, body: dict):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@router.post("/gemini/{model}")
+@router.post("/gemini/{model}", dependencies=[Depends(contar_consulta)])
 async def gemini(model: str, body: dict, request: Request, stream: bool = False):
     if not re.fullmatch(r"gemini-[a-z0-9.\-]+", model):
         return _error(400, "Modelo no permitido")
@@ -69,7 +70,7 @@ async def gemini(model: str, body: dict, request: Request, stream: bool = False)
     return await _reenviar(f"{base}:generateContent", {"x-goog-api-key": key}, body)
 
 
-@router.post("/groq")
+@router.post("/groq", dependencies=[Depends(contar_consulta)])
 async def groq(body: dict, request: Request):
     key = request.headers.get("x-api-key") or get_settings().groq_api_key
     if not key:
