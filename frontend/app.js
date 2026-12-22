@@ -318,14 +318,15 @@ async function saveCurrentSession(tab, userMsg) {
 }
 
 // ── AI API ────────────────────────────────────────────────────────────────────
-async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false) {
+// Con onText la respuesta llega por partes: recibe el texto acumulado
+async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null) {
   if (activeProvider === 'groq' && groqKey) {
-    return await _callGroq(systemPrompt, messages);
+    return await _callGroq(systemPrompt, messages, onText);
   }
 
   if (geminiKey) {
     try {
-      const r = await _callGemini(systemPrompt, messages, pdfBase64, useSearch);
+      const r = await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText);
       activeProvider = 'gemini';
       updateBadge();
       return r;
@@ -335,14 +336,14 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
         toast('⚡ Gemini saturado (503) → Usando Groq automáticamente');
         activeProvider = 'groq';
         updateBadge();
-        return await _callGroq(systemPrompt, messages);
+        return await _callGroq(systemPrompt, messages, onText);
       }
       throw err;
     }
   } else if (groqKey) {
     activeProvider = 'groq';
     updateBadge();
-    return await _callGroq(systemPrompt, messages);
+    return await _callGroq(systemPrompt, messages, onText);
   } else {
     openModal('config');
     throw new Error('Configura al menos una API Key (Gemini o Groq)');
@@ -355,7 +356,33 @@ function cabecerasIA(key) {
   return h;
 }
 
-async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
+// Lee un flujo SSE y entrega cada evento ya convertido de JSON
+async function leerEventos(respuesta, alRecibir) {
+  const lector = respuesta.body.getReader();
+  const decodificador = new TextDecoder();
+  let resto = '';
+  for (;;) {
+    const { value, done } = await lector.read();
+    resto += done ? decodificador.decode() + '\n' : decodificador.decode(value, { stream: true });
+    const lineas = resto.split('\n');
+    resto = lineas.pop();
+    for (const linea of lineas) {
+      const dato = linea.startsWith('data:') ? linea.slice(5).trim() : '';
+      if (!dato || dato === '[DONE]') continue;
+      const evento = JSON.parse(dato);
+      if (evento.error) throw new Error(evento.error.message);
+      alRecibir(evento);
+    }
+    if (done) return;
+  }
+}
+
+const textoGemini = c => c?.content?.parts?.map(p => p.text || '').join('') || '';
+const fuentesGemini = c => (c?.groundingMetadata?.groundingChunks || [])
+  .filter(x => /^https?:\/\//i.test(x.web?.uri || ''))
+  .map(x => ({ uri: x.web.uri, title: x.web.title || x.web.uri }));
+
+async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText) {
   const contents = messages.map((m, i) => {
     const parts = [];
     if (pdfBase64 && i === messages.length - 1 && m.role === 'user') {
@@ -373,9 +400,21 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
   if (useSearch) body.tools = [{ google_search: {} }];
 
   const r = await fetch(
-    `/api/llm/gemini/${currentModel}`,
+    `/api/llm/gemini/${currentModel}${onText ? '?stream=true' : ''}`,
     { method: 'POST', headers: cabecerasIA(geminiKey), body: JSON.stringify(body) }
   );
+
+  if (onText && r.ok) {
+    let text = '', sources = [];
+    await leerEventos(r, ev => {
+      const c = ev.candidates?.[0];
+      text += textoGemini(c);
+      sources = sources.concat(fuentesGemini(c));
+      if (text) onText(text);
+    });
+    if (!text) throw new Error('El modelo no devolvió texto');
+    return { text, sources };
+  }
 
   let d = {};
   try {
@@ -406,7 +445,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch) {
   return { text, sources };
 }
 
-async function _callGroq(systemPrompt, messages) {
+async function _callGroq(systemPrompt, messages, onText) {
   let lastErr = null;
   for (let i = 0; i < GROQ_MODELS.length; i++) {
     const model = GROQ_MODELS[(groqModelIndex + i) % GROQ_MODELS.length];
@@ -421,9 +460,20 @@ async function _callGroq(systemPrompt, messages) {
             ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
           ],
           temperature: 0.7,
-          max_tokens: 4096
+          max_tokens: 4096,
+          stream: Boolean(onText)
         })
       });
+      if (onText && r.ok) {
+        let text = '';
+        await leerEventos(r, ev => {
+          text += ev.choices?.[0]?.delta?.content || '';
+          if (text) onText(text);
+        });
+        if (!text) throw new Error('El modelo no devolvió texto');
+        groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
+        return { text, sources: [] };
+      }
       const d = await r.json();
       if (d.error) throw new Error(d.error.message);
       groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
@@ -486,22 +536,24 @@ async function sendMessage(tab) {
   const pdf = pdfData[tab];
   removePDF(tab);
   showTyping(tab);
+  const vivo = respuestaEnVivo(tab, 'ai');
 
   try {
     const sys = tab === 'chat'
       ? (SP.chat[document.getElementById('mode-chat')?.value] || SP.chat.general)
       : SP[tab];
     const useSearch = webSearchEnabled[tab] || false;
-    const result = await callAI(sys, histories[tab], pdf?.base64, useSearch);
+    const result = await callAI(sys, histories[tab], pdf?.base64, useSearch, vivo.escribir);
     removeTyping(tab);
 
     histories[tab].push({ role: 'assistant', content: result.text });
     await apiAddMessage(currentSessionId, 'assistant', result.text);
 
-    const msgDiv = appendMsg(tab, 'ai', result.text, true);
+    const msgDiv = vivo.terminar(result.text);
     if (result.sources?.length) addSources(msgDiv, result.sources);
   } catch (e) {
     removeTyping(tab);
+    vivo.descartar();
     appendMsg(tab, 'ai', `**Error al consultar IA:** ${e.message}`, true);
   }
 
@@ -541,11 +593,12 @@ async function runAgent() {
     'Redactando reporte de investigación...'
   ];
   const stepEls = steps.map(s => addAgentStep(s));
+  const vivo = respuestaEnVivo('agente', 'agent');
 
   try {
     const pdf = pdfData['agente'];
     removePDF('agente');
-    const result = await callAI(SP.agente, histories.agente, pdf?.base64, true);
+    const result = await callAI(SP.agente, histories.agente, pdf?.base64, true, vivo.escribir);
 
     histories.agente.push({ role: 'assistant', content: result.text });
     await apiAddMessage(currentSessionId, 'assistant', result.text);
@@ -555,10 +608,11 @@ async function runAgent() {
       el.innerHTML = '✓ ' + (el.dataset.text || '');
     });
 
-    const msgDiv = appendMsg('agente', 'agent', result.text, true);
+    const msgDiv = vivo.terminar(result.text);
     if (result.sources?.length) addSources(msgDiv, result.sources);
   } catch (e) {
     stepEls.forEach(el => { el.className = 'agent-step error'; });
+    vivo.descartar();
     appendMsg('agente', 'ai', `**Error en el agente:** ${e.message}`, true);
   }
 
@@ -925,6 +979,39 @@ function appendMsg(tab, role, textContent, isMarkdown = false) {
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
   return div;
+}
+
+// Burbuja que se llena mientras llega la respuesta
+function respuestaEnVivo(tab, role) {
+  let div = null, pendiente = null, cuadro = 0;
+  const pintar = () => {
+    cuadro = 0;
+    const caja = document.getElementById('msgs-' + tab);
+    if (!div) {
+      removeTyping(tab);
+      div = appendMsg(tab, role, '', true);
+    }
+    if (!div) return;
+    const abajo = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 80;
+    div.querySelector('.msg-bubble').innerHTML = renderMarkdown(pendiente);
+    if (abajo) caja.scrollTop = caja.scrollHeight;
+  };
+  return {
+    escribir(texto) {
+      pendiente = texto;
+      if (!cuadro) cuadro = requestAnimationFrame(pintar);
+    },
+    terminar(texto) {
+      cancelAnimationFrame(cuadro);
+      pendiente = texto;
+      pintar();
+      return div;
+    },
+    descartar() {
+      cancelAnimationFrame(cuadro);
+      div?.remove();
+    }
+  };
 }
 
 function addSources(msgDiv, sources) {
