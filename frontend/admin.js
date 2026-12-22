@@ -22,7 +22,7 @@ async function cargarUsuarios() {
       <div><b>${escapeHtml(u.usuario)}</b>
         <span class="chip">${u.admin ? 'Administrador' : 'Usuario'}</span>
         ${u.activo ? '' : '<span class="chip inactivo">Desactivado</span>'}
-        <div class="arxiv-card-meta">${Number(u.conversaciones)} conversaciones · último ingreso: ${u.ultimo_ingreso ? new Date(u.ultimo_ingreso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'}</div>
+        <div class="arxiv-card-meta">${Number(u.conversaciones)} conversaciones · ${Number(u.consultas_hoy)} consultas hoy · último ingreso: ${u.ultimo_ingreso ? new Date(u.ultimo_ingreso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'}</div>
       </div>
       ${u.admin ? '' : `<div class="arxiv-card-actions">
         <button class="arxiv-btn" onclick="abrirClave(${Number(u.id)})">Restablecer contraseña</button>

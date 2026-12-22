@@ -1,0 +1,31 @@
+# Despliegue en Render con HTTPS. Revisa los límites y costos de cada plan antes de crear.
+services:
+  - type: web
+    name: investigar-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: investigar-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: WEB_REGISTRATION
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+databases:
+  - name: investigar-db
+    plan: free

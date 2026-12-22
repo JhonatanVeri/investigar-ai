@@ -1,4 +1,6 @@
 """Gestión de usuarios. No expone conversaciones ni citas de nadie."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -6,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import administrador, cifrar, validar_clave, validar_usuario
 from backend.db.database import get_db
-from backend.models import Session, User
+from backend.models import Session, Usage, User
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(administrador)])
 
@@ -26,8 +28,9 @@ async def listar(db: AsyncSession = Depends(get_db)):
     filas = await db.execute(
         select(User, func.count(Session.id)).outerjoin(Session, Session.user_id == User.id)
         .group_by(User.id).order_by(User.id))
+    hoy = dict((await db.execute(select(Usage.user_id, Usage.count).where(Usage.day == date.today()))).all())
     return [{"id": u.id, "usuario": u.username, "admin": u.is_admin, "activo": u.active,
-             "ultimo_ingreso": u.last_login, "conversaciones": n} for u, n in filas]
+             "ultimo_ingreso": u.last_login, "conversaciones": n, "consultas_hoy": hoy.get(u.id, 0)} for u, n in filas]
 
 
 @router.post("/usuarios", status_code=201)

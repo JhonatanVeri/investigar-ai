@@ -6,9 +6,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pathlib import Path
 
-from backend.auth import usuario_actual
+from backend.auth import crear_admin_inicial, usuario_actual
 from backend.config import get_settings
-from backend.db.database import create_tables
+from backend.db.database import AsyncSessionLocal, create_tables
 from backend.routers import sessions, admin, auth, citations, documents, projects, docs, llm, verify, config as config_router
 
 settings = get_settings()
@@ -18,6 +18,8 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     try:
         await create_tables()
+        async with AsyncSessionLocal() as db:
+            await crear_admin_inicial(db)
     except Exception as e:
         print(f"AVISO: Advertencia al verificar base de datos al inicio: {e}")
     yield
@@ -58,6 +60,8 @@ async def proteger(request, call_next):
         return JSONResponse({"detail": "Petición demasiado grande"}, status_code=413)
     respuesta = await call_next(request)
     respuesta.headers.update(CABECERAS)
+    if settings.cookie_secure:  # solo con HTTPS
+        respuesta.headers["Strict-Transport-Security"] = "max-age=31536000"
     return respuesta
 
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
@@ -103,3 +104,15 @@ def validar_usuario(nombre: str) -> str:
 def validar_clave(clave: str):
     if len(clave) < MIN_CLAVE:
         raise HTTPException(422, f"La contraseña debe tener al menos {MIN_CLAVE} caracteres")
+
+
+async def crear_admin_inicial(db: AsyncSession):
+    """En un servidor sin registro web, la primera cuenta sale de ADMIN_USER y ADMIN_PASSWORD."""
+    s = get_settings()
+    if not (s.admin_user and s.admin_password) or await db.scalar(select(User.id).limit(1)):
+        return
+    if len(s.admin_password) < MIN_CLAVE:
+        print(f"AVISO: ADMIN_PASSWORD debe tener al menos {MIN_CLAVE} caracteres")
+        return
+    db.add(User(username=s.admin_user.strip().lower(), password_hash=cifrar(s.admin_password), is_admin=True))
+    await db.commit()

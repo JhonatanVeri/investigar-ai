@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
-from sqlalchemy import JSON, Boolean, String, Text, DateTime, ForeignKey, Integer
+from datetime import date, datetime, timezone
+from sqlalchemy import JSON, Boolean, Date, String, Text, DateTime, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.db.database import Base
 
@@ -39,6 +39,14 @@ class Document(Base):
     pages: Mapped[list] = mapped_column(JSON, nullable=False)  # texto por página
     words: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Usage(Base):
+    __tablename__ = "usage"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class Session(Base):

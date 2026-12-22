@@ -1,0 +1,9 @@
+.env
+.env.*
+.secret_key
+.git
+.github
+.claude
+__pycache__
+tests
+*.json

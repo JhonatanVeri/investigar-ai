@@ -1,4 +1,6 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,6 +15,19 @@ class Settings(BaseSettings):
     allowed_hosts: str = "localhost,127.0.0.1"
     sql_echo: bool = False
     lan_host: str = ""  # lo define start-red.ps1
+    daily_limit: int = 200  # consultas por usuario y día; 0 = sin límite
+    # despliegue con HTTPS
+    cookie_secure: bool = False
+    web_registration: bool = True
+    admin_user: str = ""
+    admin_password: str = ""
+    render_external_hostname: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver_async(cls, url: str) -> str:
+        # muchos proveedores entregan postgres://… sin indicar el driver
+        return re.sub(r"^postgres(ql)?://", "postgresql+asyncpg://", url)
     expose_docs: bool = False
 
     @classmethod
@@ -23,7 +38,7 @@ class Settings(BaseSettings):
 
     @property
     def hosts(self) -> list[str]:
-        return [h.strip() for h in f"{self.allowed_hosts},{self.lan_host}".split(",") if h.strip()]
+        return [h.strip() for h in f"{self.allowed_hosts},{self.lan_host},{self.render_external_hostname}".split(",") if h.strip()]
 
     @property
     def origins(self) -> list[str]:

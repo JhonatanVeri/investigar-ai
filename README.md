@@ -136,3 +136,12 @@ Detalle completo de cómo obtener y conectar cada una: [SETUP_APIS.md](SETUP_API
 - `start-red.bat` permite entrar desde el celular en la misma red (HTTP sin cifrar).
 - Para publicar en internet hace falta HTTPS y agregar el dominio a `ALLOWED_HOSTS`.
 - La primera cuenta es la administradora: en la pestaña **Usuarios** crea, desactiva y restablece cuentas. No puede leer conversaciones ajenas.
+
+## Proyectos, documentos y operación
+
+- **Proyectos:** agrupan conversaciones, citas y documentos. Se eligen en la barra superior.
+- **Documentos:** sube varios PDF, Word o TXT y pregunta; cada dato indica su fuente. Si no caben, se envían las partes más relacionadas con la pregunta.
+- **Límite diario:** `DAILY_LIMIT` consultas por usuario (200).
+- **Copias:** `python scripts/respaldo.py`; a diario con `programar_respaldo.ps1`; restaurar en una base vacía con `python scripts/restaurar.py archivo.json`.
+- **Pruebas:** `pip install -r requirements-dev.txt` y `python -m pytest` (usan una base `*_test`).
+- **Publicar con HTTPS:** ver [DESPLIEGUE.md](DESPLIEGUE.md).
