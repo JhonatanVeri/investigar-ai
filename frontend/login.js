@@ -57,6 +57,38 @@ async function cerrarSesion() {
   location.reload();
 }
 
+// Avatar con nombre y rol; desde ahí se cambia la contraseña y se cierra sesión
+function pintarUsuario(nombre, rol) {
+  const n = escapeHtml(nombre);
+  const avatar = `<span class="avatar">${escapeHtml(nombre.charAt(0).toUpperCase())}</span>`;
+  const caja = document.createElement('div');
+  caja.className = 'usuario';
+  caja.innerHTML = `<button type="button" class="usuario-boton" aria-haspopup="true" aria-expanded="false">
+      <span class="usuario-datos"><b>${n}</b><small>${rol}</small></span>${avatar}
+    </button>
+    <div class="usuario-menu" hidden>
+      <div class="usuario-ficha">${avatar}<b>${n}</b><small>${rol}</small></div>
+      <div class="usuario-acciones">
+        <button type="button" data-accion="clave">${icono('llave')}Contraseña</button>
+        <button type="button" data-accion="ia">${icono('ia')}Claves de IA</button>
+        <button type="button" data-accion="salir" class="salir">${icono('salir')}Cerrar sesión</button>
+      </div>
+    </div>`;
+  const boton = caja.querySelector('.usuario-boton');
+  const menu = caja.querySelector('.usuario-menu');
+  const mostrar = si => { menu.hidden = !si; boton.setAttribute('aria-expanded', si); };
+  boton.onclick = () => mostrar(menu.hidden);
+  menu.onclick = e => {
+    const accion = e.target.closest('[data-accion]')?.dataset.accion;
+    if (!accion) return;
+    mostrar(false);
+    ({ clave: () => abrirClave(), ia: () => openModal('config'), salir: cerrarSesion })[accion]();
+  };
+  document.addEventListener('mousedown', e => { if (!caja.contains(e.target)) mostrar(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') mostrar(false); });
+  document.querySelector('.nav-right').append(caja);
+}
+
 (async () => {
   try {
     const r = await fetch('/api/auth/estado');
@@ -65,15 +97,7 @@ async function cerrarSesion() {
     if (!d.usuario) return mostrarLogin(d.primera_vez);
     cargarProyectos();
     cargarDocumentos();
-    const boton = document.createElement('button');
-    boton.className = 'btn-header-action';
-    boton.textContent = `Salir (${d.usuario})`;
-    boton.onclick = cerrarSesion;
-    const miClave = document.createElement('button');
-    miClave.className = 'btn-header-action';
-    miClave.textContent = 'Contraseña';
-    miClave.onclick = () => abrirClave();
-    document.querySelector('.nav-right').append(miClave, boton);
+    pintarUsuario(d.usuario, d.admin ? 'Administrador' : 'Investigador');
     if (d.admin) {
       document.getElementById('nav-usuarios').hidden = false;
       document.getElementById('grupo-admin').hidden = false;

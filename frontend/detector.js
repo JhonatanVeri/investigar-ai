@@ -159,7 +159,7 @@ async function iaEjecutar(tarea) {
   try {
     await tarea(salida);
   } catch (e) {
-    salida.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
+    salida.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('alerta')}</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
   }
   botones.forEach(b => b.disabled = false);
 }
@@ -195,9 +195,9 @@ function iaReescribir() {
         <div class="arxiv-card-title">Texto reescrito</div>
         <div id="ia-reescrito" style="white-space:pre-wrap;font-size:13px;line-height:1.75"></div>
         <div class="arxiv-card-actions" style="margin-top:12px">
-          <button class="arxiv-btn green" onclick="iaCopiar()">⎘ Copiar</button>
-          <button class="arxiv-btn" onclick="iaUsarReescrito()">↻ Usar como entrada</button>
-          <button class="arxiv-btn" onclick="wordReescrito()">📄 Word</button>
+          <button class="arxiv-btn green" onclick="iaCopiar()">${icono('copiar')} Copiar</button>
+          <button class="arxiv-btn" onclick="iaUsarReescrito()">${icono('repetir')} Usar como entrada</button>
+          <button class="arxiv-btn" onclick="wordReescrito()">${icono('word')} Word</button>
         </div>
       </div>`;
     document.getElementById('ia-reescrito').textContent = nuevo;
@@ -226,9 +226,9 @@ async function iaSubir(event) {
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || r.status);
     document.getElementById('ia-texto').value = d.texto;
-    toast(`✓ ${iaMetricas(d.texto).palabras} palabras cargadas`);
+    toast(`${iaMetricas(d.texto).palabras} palabras cargadas`);
   } catch (e) {
-    toast('⚠️ ' + e.message);
+    toast('' + e.message);
   }
 }
 
@@ -245,7 +245,7 @@ async function descargarWord(cuerpo, nombre) {
     a.download = nombre;
     a.click();
   } catch (e) {
-    toast('⚠️ ' + e.message);
+    toast('' + e.message);
   }
 }
 

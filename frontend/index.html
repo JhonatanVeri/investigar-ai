@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/unip.css?v=15">
+  <link rel="stylesheet" href="/static/unip.css?v=16">
 </head>
 <body>
 
@@ -42,15 +42,13 @@
 
 <header class="topnav">
   <button class="btn-icon" onclick="alternarMenu()" title="Menú" aria-label="Menú"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  <div class="titulo-sistema"><b>Asistente de Investigación Académica</b><small>Universidad de Pamplona</small></div>
+  <div class="titulo-sistema"><b>Asistente de Investigación Académica</b></div>
   <div class="nav-right">
     <select id="sel-proyecto" onchange="elegirProyecto(this.value)" title="Proyecto" aria-label="Proyecto"><option value="">Todos los proyectos</option></select>
-    <button class="btn-header-action" onclick="abrirProyectos()">Proyectos</button>
     <button class="btn-header-action" id="btn-historial" onclick="alternarHistorial()">Historial</button>
     <button class="provider-badge offline" id="provider-badge" onclick="toggleProvider()" title="Haz clic para alternar entre Gemini y Groq">
       <div class="dot"></div><span id="provider-text">Configurar</span>
     </button>
-    <button class="btn-icon" onclick="openModal('config')" title="Configuración" aria-label="Configuración"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </div>
 </header>
 
@@ -89,22 +87,21 @@
             onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">Nueva conversación</span>
         </div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="copyAll('chat')">📋 Copiar</button>
-          <button class="btn-header-action" onclick="wordConversacion('chat')">📄 Word</button>
-          <button class="btn-header-action" onclick="exportTXT('chat')">↓ Exportar</button>
-          <button class="btn-header-action danger" onclick="clearChat()">🗑 Limpiar</button>
+          <button class="btn-header-action" onclick="copyAll('chat')"><i data-i="copiar"></i> Copiar</button>
+          <button class="btn-header-action" onclick="wordConversacion('chat')"><i data-i="word"></i> Word</button>
+          <button class="btn-header-action danger" onclick="clearChat()"><i data-i="papelera"></i> Limpiar</button>
         </div>
       </div>
       <div class="model-row">
         <span class="model-label">Modelo:</span>
-        <button class="model-chip active" onclick="setModel(this,'gemini-flash-latest')">Flash ⚡</button>
-        <button class="model-chip"        onclick="setModel(this,'gemini-3.8-flash')">3.8 Flash 🧠</button>
-        <button class="model-chip"        onclick="setModel(this,'gemini-pro-latest')">Pro 🚀</button>
-        <span class="model-free">✓ Gratuito</span>
+        <button class="model-chip active" onclick="setModel(this,'gemini-flash-latest')">Flash </button>
+        <button class="model-chip"        onclick="setModel(this,'gemini-3.8-flash')">3.8 Flash </button>
+        <button class="model-chip"        onclick="setModel(this,'gemini-pro-latest')">Pro </button>
+        <span class="model-free">Gratuito</span>
       </div>
       <div class="messages" id="msgs-chat">
         <div class="empty-state" id="chat-empty">
-          <div class="empty-icon">💬</div>
+          <div class="empty-icon"><i data-i="chat"></i></div>
           <div class="empty-title">¿En qué investigamos hoy?</div>
           <div class="empty-sub">Haz una pregunta, sube un PDF o activa Web Search.</div>
           <div class="suggestion-chips">
@@ -120,16 +117,16 @@
           <textarea id="input-chat" placeholder="Escribe tu pregunta de investigación..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'chat')"></textarea>
           <div class="input-toolbar">
-            <button class="tool-btn" onclick="triggerPDF('chat')">📎 PDF</button>
-            <button class="tool-btn" id="websearch-chat" onclick="toggleSearch('chat')">🔍 Web Search</button>
+            <button class="tool-btn" onclick="triggerPDF('chat')"><i data-i="adjunto"></i> PDF</button>
+            <button class="tool-btn" id="websearch-chat" onclick="toggleSearch('chat')"><i data-i="buscar"></i> Web Search</button>
             <select class="mode-select" id="mode-chat" title="Modo de investigación" aria-label="Modo de investigación">
-              <option value="general">🔬 General</option>
-              <option value="sistemas">💻 Ing. Sistemas</option>
-              <option value="medicina">🏥 Medicina</option>
-              <option value="fisica">⚗️ Física</option>
-              <option value="social">📊 Social</option>
+              <option value="general">General</option>
+              <option value="sistemas">Ing. Sistemas</option>
+              <option value="medicina">Medicina</option>
+              <option value="fisica">Física</option>
+              <option value="social">Social</option>
             </select>
-            <button class="send-btn" id="btn-chat" onclick="sendMessage('chat')">↑</button>
+            <button class="send-btn" id="btn-chat" onclick="sendMessage('chat')"><i data-i="enviar"></i></button>
           </div>
         </div>
       </div>
@@ -140,25 +137,25 @@
       <div class="chat-header">
         <div class="chat-title">Deep Search — Grounding con Google</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="exportDeepSearch()">↓ Exportar</button>
+          <button class="btn-header-action" onclick="exportDeepSearch()"><i data-i="descargar"></i> Exportar</button>
         </div>
       </div>
       <div class="panel-content">
         <div class="panel-search-row">
           <input type="text" id="gemini-query" placeholder="Ej: últimos avances en LLMs para bioinformática..."
             onkeydown="if(event.key==='Enter')runGeminiSearch()">
-          <button class="btn-search" id="btn-gemini-search" onclick="runGeminiSearch()">✦ Buscar</button>
+          <button class="btn-search" id="btn-gemini-search" onclick="runGeminiSearch()"><i data-i="ia"></i> Buscar</button>
         </div>
         <div class="filter-chips">
-          <button class="filter-chip active" onclick="setGeminiMode(this,'research')">🔬 Investigación</button>
-          <button class="filter-chip"        onclick="setGeminiMode(this,'news')">📰 Noticias</button>
-          <button class="filter-chip"        onclick="setGeminiMode(this,'papers')">📄 Papers</button>
-          <button class="filter-chip"        onclick="setGeminiMode(this,'synthesis')">🧠 Síntesis</button>
-          <button class="filter-chip"        onclick="setGeminiMode(this,'compare')">⚖️ Comparar</button>
+          <button class="filter-chip active" onclick="setGeminiMode(this,'research')">Investigación</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'news')">Noticias</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'papers')">Papers</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'synthesis')">Síntesis</button>
+          <button class="filter-chip"        onclick="setGeminiMode(this,'compare')">Comparar</button>
         </div>
         <div id="deepsearch-results">
           <div class="empty-state">
-            <div class="empty-icon">🌐</div>
+            <div class="empty-icon"><i data-i="web"></i></div>
             <div class="empty-title">Búsqueda en tiempo real</div>
             <div class="empty-sub">Gemini consultará Google Search para traerte información actualizada con fuentes citables.</div>
           </div>
@@ -171,14 +168,13 @@
       <div class="chat-header">
         <div class="chat-title">Agente de Investigación</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="wordConversacion('agente')">📄 Word</button>
-          <button class="btn-header-action" onclick="exportTXT('agente')">↓ Exportar</button>
-          <button class="btn-header-action danger" onclick="clearMsgs('agente')">🗑 Limpiar</button>
+          <button class="btn-header-action" onclick="wordConversacion('agente')"><i data-i="word"></i> Word</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('agente')"><i data-i="papelera"></i> Limpiar</button>
         </div>
       </div>
       <div class="messages" id="msgs-agente">
         <div class="empty-state">
-          <div class="empty-icon">🤖</div>
+          <div class="empty-icon"><i data-i="robot"></i></div>
           <div class="empty-title">Investigación autónoma en 5 pasos</div>
           <div class="empty-sub">El agente analiza, busca en la web, identifica vacíos, genera hipótesis y redacta un reporte ejecutivo.</div>
           <div class="suggestion-chips">
@@ -194,9 +190,9 @@
             oninput="autoResize(this)"
             onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runAgent()}"></textarea>
           <div class="input-toolbar">
-            <button class="tool-btn" onclick="triggerPDF('agente')">📎 PDF</button>
-            <span style="font-size:12px;color:var(--gray-400);margin-left:4px">✦ Búsqueda web automática</span>
-            <button class="send-btn" id="btn-agente" onclick="runAgent()">▶</button>
+            <button class="tool-btn" onclick="triggerPDF('agente')"><i data-i="adjunto"></i> PDF</button>
+            <span style="font-size:12px;color:var(--gray-400);margin-left:4px">Búsqueda web automática</span>
+            <button class="send-btn" id="btn-agente" onclick="runAgent()" title="Enviar" aria-label="Enviar"><i data-i="enviar"></i></button>
           </div>
         </div>
       </div>
@@ -209,7 +205,7 @@
         <div class="panel-search-row">
           <input type="text" id="arxiv-query" placeholder="Buscar papers: federated learning, transformers..."
             onkeydown="if(event.key==='Enter')searchArxiv()">
-          <button class="btn-search" onclick="searchArxiv()">🔍 Buscar</button>
+          <button class="btn-search" onclick="searchArxiv()"><i data-i="buscar"></i> Buscar</button>
         </div>
         <div class="filter-chips" id="arxiv-filters">
           <button class="filter-chip active" onclick="setArxivCat(this,'all')">Todas</button>
@@ -223,7 +219,7 @@
         </div>
         <div id="arxiv-results">
           <div class="empty-state">
-            <div class="empty-icon">📄</div>
+            <div class="empty-icon"><i data-i="word"></i></div>
             <div class="empty-title">Busca en ArXiv</div>
             <div class="empty-sub">Acceso a millones de papers científicos en tiempo real.</div>
           </div>
@@ -236,11 +232,10 @@
       <div class="chat-header">
         <div class="chat-title">Citas APA / IEEE</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="copyAllCitations('apa')">⎘ Copiar APA</button>
-          <button class="btn-header-action" onclick="copyAllCitations('ieee')">⎘ Copiar IEEE</button>
-          <button class="btn-header-action" onclick="exportCitationsTXT()">↓ TXT</button>
-          <button class="btn-header-action" onclick="wordCitas()">📄 Word</button>
-          <button class="btn-header-action danger" onclick="clearCitationsAll()">🗑 Limpiar</button>
+          <button class="btn-header-action" onclick="copyAllCitations('apa')"><i data-i="copiar"></i> Copiar APA</button>
+          <button class="btn-header-action" onclick="copyAllCitations('ieee')"><i data-i="copiar"></i> Copiar IEEE</button>
+          <button class="btn-header-action" onclick="wordCitas()"><i data-i="word"></i> Word</button>
+          <button class="btn-header-action danger" onclick="clearCitationsAll()"><i data-i="papelera"></i> Limpiar</button>
         </div>
       </div>
       <div class="panel-content">
@@ -248,8 +243,8 @@
           <textarea id="input-manual-cite" placeholder="Pega información de un paper para generar cita APA/IEEE con IA..."
             rows="2" oninput="autoResize(this)" style="padding:14px 16px"></textarea>
           <div class="input-toolbar">
-            <span style="font-size:12px;color:var(--gray-400)">✦ Gemini generará la cita</span>
-            <button class="send-btn" onclick="generateManualCitation()">✦</button>
+            <span style="font-size:12px;color:var(--gray-400)">Gemini generará la cita</span>
+            <button class="send-btn" onclick="generateManualCitation()"><i data-i="ia"></i></button>
           </div>
         </div>
         <div class="citation-label">Verificar referencias</div>
@@ -257,14 +252,14 @@
           <textarea id="ver-texto" rows="4" placeholder="Pega tu bibliografía, una referencia por línea (máximo 30)..." style="padding:14px 16px;max-height:none"></textarea>
           <div class="input-toolbar">
             <span style="font-size:12px;color:var(--gray-400)">Crossref y arXiv. Libros, tesis y páginas web pueden no aparecer aunque existan.</span>
-            <button class="btn-search" id="btn-verificar" onclick="verificarReferencias()">🔎 Verificar</button>
+            <button class="btn-search" id="btn-verificar" onclick="verificarReferencias()"><i data-i="buscar"></i> Verificar</button>
           </div>
         </div>
         <div id="ver-resultados"></div>
         <div class="citation-label">Citas guardadas</div>
         <div id="citations-list">
           <div class="empty-state">
-            <div class="empty-icon">📎</div>
+            <div class="empty-icon"><i data-i="adjunto"></i></div>
             <div class="empty-title">Sin citas guardadas</div>
             <div class="empty-sub">Busca papers en ArXiv y haz clic en "Citar", o pega información arriba.</div>
           </div>
@@ -277,14 +272,13 @@
       <div class="chat-header">
         <div class="chat-title">Generador de Hipótesis</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="wordConversacion('hipotesis')">📄 Word</button>
-          <button class="btn-header-action" onclick="exportTXT('hipotesis')">↓ Exportar</button>
-          <button class="btn-header-action danger" onclick="clearMsgs('hipotesis')">🗑 Limpiar</button>
+          <button class="btn-header-action" onclick="wordConversacion('hipotesis')"><i data-i="word"></i> Word</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('hipotesis')"><i data-i="papelera"></i> Limpiar</button>
         </div>
       </div>
       <div class="messages" id="msgs-hipotesis">
         <div class="empty-state">
-          <div class="empty-icon">💡</div>
+          <div class="empty-icon"><i data-i="idea"></i></div>
           <div class="empty-title">Hipótesis formales con IA</div>
           <div class="empty-sub">Describe tu área y generaré H1, H2, H3 con variables y diseños metodológicos.</div>
           <div class="suggestion-chips">
@@ -298,7 +292,7 @@
           <textarea id="input-hipotesis" placeholder="Describe tu área u observación..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'hipotesis')"></textarea>
           <div class="input-toolbar">
-            <button class="send-btn" id="btn-hipotesis" onclick="sendMessage('hipotesis')">💡</button>
+            <button class="send-btn" id="btn-hipotesis" onclick="sendMessage('hipotesis')" title="Enviar" aria-label="Enviar"><i data-i="enviar"></i></button>
           </div>
         </div>
       </div>
@@ -309,14 +303,13 @@
       <div class="chat-header">
         <div class="chat-title">Redacción Académica</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="exportTXT('redactar')">↓ TXT</button>
-          <button class="btn-header-action" onclick="wordRedaccion()">📄 Word</button>
-          <button class="btn-header-action danger" onclick="clearMsgs('redactar')">🗑 Limpiar</button>
+          <button class="btn-header-action" onclick="wordRedaccion()"><i data-i="word"></i> Word</button>
+          <button class="btn-header-action danger" onclick="clearMsgs('redactar')"><i data-i="papelera"></i> Limpiar</button>
         </div>
       </div>
       <div class="messages" id="msgs-redactar">
         <div class="empty-state">
-          <div class="empty-icon">✏️</div>
+          <div class="empty-icon"><i data-i="lapiz"></i></div>
           <div class="empty-title">Redacción científica APA 7 / IEEE</div>
           <div class="empty-sub">Introducciones, metodologías, abstracts, conclusiones con rigor académico.</div>
           <div class="suggestion-chips">
@@ -330,7 +323,7 @@
           <textarea id="input-redactar" placeholder="Sección + descripción del paper..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'redactar')"></textarea>
           <div class="input-toolbar">
-            <button class="send-btn" id="btn-redactar" onclick="sendMessage('redactar')">✏️</button>
+            <button class="send-btn" id="btn-redactar" onclick="sendMessage('redactar')" title="Enviar" aria-label="Enviar"><i data-i="enviar"></i></button>
           </div>
         </div>
       </div>
@@ -341,7 +334,7 @@
       <div class="chat-header"><div class="chat-title">Detector de IA y reescritura</div></div>
       <div class="panel-content">
         <div>
-          <button class="btn-header-action" onclick="document.getElementById('ia-archivo').click()">📎 Subir PDF, Word o TXT</button>
+          <button class="btn-header-action" onclick="document.getElementById('ia-archivo').click()"><i data-i="adjunto"></i> Subir PDF, Word o TXT</button>
           <input type="file" id="ia-archivo" accept=".pdf,.docx,.txt" style="display:none" onchange="iaSubir(event)">
         </div>
         <div class="input-box" style="margin-bottom:12px;flex-shrink:0">
@@ -349,8 +342,8 @@
             style="padding:14px 16px;max-height:none"></textarea>
         </div>
         <div class="panel-search-row">
-          <button class="btn-search" onclick="iaDetectar()">📊 Estimar % de IA</button>
-          <button class="btn-search" onclick="iaReescribir()">✍️ Reescribir con estilo natural</button>
+          <button class="btn-search" onclick="iaDetectar()"><i data-i="grafica"></i> Estimar % de IA</button>
+          <button class="btn-search" onclick="iaReescribir()"><i data-i="lapiz"></i> Reescribir con estilo natural</button>
         </div>
         <p style="font-size:12px;color:var(--gray-400);margin-bottom:12px">Estimación orientativa: no es el puntaje de Turnitin y puede equivocarse, incluso con textos escritos por personas.</p>
         <div id="ia-resultados"></div>
@@ -362,13 +355,12 @@
       <div class="chat-header">
         <div class="chat-title">Preguntar a tus documentos</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" onclick="wordConversacion('documentos')">📄 Word</button>
-          <button class="btn-header-action" onclick="exportTXT('documentos')">↓ Exportar</button>
+          <button class="btn-header-action" onclick="wordConversacion('documentos')"><i data-i="word"></i> Word</button>
           <button class="btn-header-action danger" onclick="clearMsgs('documentos'); currentSessionId = null">Limpiar</button>
         </div>
       </div>
       <div class="barra-documentos">
-        <button class="btn-header-action" data-subir="📎 Subir documentos" onclick="document.getElementById('doc-archivos').click()">📎 Subir documentos</button>
+        <button class="btn-header-action" data-subir="Subir documentos" onclick="document.getElementById('doc-archivos').click()"><i data-i="adjunto"></i> Subir documentos</button>
         <input type="file" id="doc-archivos" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event)">
         <div id="lista-documentos"></div>
       </div>
@@ -383,7 +375,7 @@
           <textarea id="input-documentos" placeholder="¿Qué quieres saber de tus documentos?" rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'documentos')"></textarea>
           <div class="input-toolbar">
-            <button class="send-btn" id="btn-documentos" onclick="sendMessage('documentos')">↑</button>
+            <button class="send-btn" id="btn-documentos" onclick="sendMessage('documentos')"><i data-i="enviar"></i></button>
           </div>
         </div>
       </div>
@@ -394,8 +386,8 @@
       <div class="chat-header">
         <div class="chat-title">Proyectos</div>
         <div class="chat-header-actions">
-          <button class="btn-header-action" id="vista-tarjetas" onclick="cambiarVista('tarjetas')">▦ Tarjetas</button>
-          <button class="btn-header-action" id="vista-tabla" onclick="cambiarVista('tabla')">☰ Tabla</button>
+          <button class="btn-header-action" id="vista-tarjetas" onclick="cambiarVista('tarjetas')"><i data-i="tarjetas"></i> Tarjetas</button>
+          <button class="btn-header-action" id="vista-tabla" onclick="cambiarVista('tabla')"><i data-i="tabla"></i> Tabla</button>
           <button class="btn-search" onclick="editarProyecto()">Nuevo proyecto</button>
         </div>
       </div>
@@ -437,7 +429,7 @@
       <div id="archivos-proyecto">
         <label class="modal-label">Archivos</label>
         <div id="lista-archivos"></div>
-        <button type="button" class="arxiv-btn" data-subir="📎 Subir archivos" onclick="document.getElementById('archivo-proyecto').click()">📎 Subir archivos</button>
+        <button type="button" class="arxiv-btn" data-subir="Subir archivos" onclick="document.getElementById('archivo-proyecto').click()"><i data-i="adjunto"></i> Subir archivos</button>
         <input type="file" id="archivo-proyecto" accept=".pdf,.docx,.txt" multiple style="display:none" onchange="subirDocumentos(event, editando)">
       </div>
       <div class="modal-btns">
@@ -475,11 +467,11 @@
 <!-- CONFIG MODAL -->
 <div class="overlay" id="modal-config">
   <div class="modal">
-    <div class="modal-title">🔑 API Keys</div>
+    <div class="modal-title">API Keys</div>
     <div class="modal-sub">Cargadas automáticamente desde <code style="font-size:11px;background:var(--gray-100);padding:2px 5px;border-radius:4px">.env</code>. También puedes sobreescribirlas aquí.</div>
-    <label class="modal-label">✦ Gemini (principal) — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--green-dark)">aistudio.google.com</a></label>
+    <label class="modal-label">Gemini (principal) — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--green-dark)">aistudio.google.com</a></label>
     <input type="password" class="modal-input" id="modal-gemini-key" placeholder="AIzaSy...">
-    <label class="modal-label">⚡ Groq (respaldo automático) — <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color:#92400e">console.groq.com</a></label>
+    <label class="modal-label">Groq (respaldo automático) — <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color:#92400e">console.groq.com</a></label>
     <input type="password" class="modal-input" id="modal-groq-key" placeholder="gsk_...">
     <div class="modal-btns">
       <button class="btn-cancel" onclick="closeModal('config')">Cancelar</button>
@@ -491,7 +483,7 @@
 <!-- CITE MODAL -->
 <div class="overlay" id="modal-cite">
   <div class="modal" style="max-width:540px">
-    <div class="modal-title">📎 Citar paper</div>
+    <div class="modal-title">Citar paper</div>
     <div class="cite-tabs">
       <button class="cite-tab-btn active" onclick="showCiteFormat('apa',this)">APA</button>
       <button class="cite-tab-btn" onclick="showCiteFormat('ieee',this)">IEEE</button>
@@ -499,9 +491,9 @@
     <div id="cite-box-apa" class="citation-format"></div>
     <div id="cite-box-ieee" class="citation-format" style="display:none"></div>
     <div class="modal-btns" style="justify-content:space-between">
-      <button class="btn-cancel" onclick="saveCitation()">💾 Guardar</button>
+      <button class="btn-cancel" onclick="saveCitation()"><i data-i="guardar"></i> Guardar</button>
       <div style="display:flex;gap:8px">
-        <button class="btn-cancel" onclick="copyCiteModal()">⎘ Copiar</button>
+        <button class="btn-cancel" onclick="copyCiteModal()"><i data-i="copiar"></i> Copiar</button>
         <button class="btn-save" onclick="closeModal('cite')">Cerrar</button>
       </div>
     </div>
@@ -512,12 +504,13 @@
 <input type="file" id="pdf-input-agente" accept=".pdf" style="display:none" onchange="handlePDF(event,'agente')">
 <div class="toast" id="toast"></div>
 
-<script src="/static/app.js?v=6.0"></script>
-<script src="/static/verificar.js?v=1.1"></script>
-<script src="/static/shell.js?v=3.0"></script>
-<script src="/static/admin.js?v=1.1"></script>
-<script src="/static/proyectos.js?v=3.3"></script>
-<script src="/static/login.js?v=4.1"></script>
-<script src="/static/detector.js?v=2.1"></script>
+<script src="/static/iconos.js?v=1.0"></script>
+<script src="/static/app.js?v=7.0"></script>
+<script src="/static/verificar.js?v=2.0"></script>
+<script src="/static/shell.js?v=4.1"></script>
+<script src="/static/admin.js?v=2.1"></script>
+<script src="/static/proyectos.js?v=4.0"></script>
+<script src="/static/login.js?v=5.0"></script>
+<script src="/static/detector.js?v=3.0"></script>
 </body>
 </html>

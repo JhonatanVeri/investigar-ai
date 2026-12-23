@@ -22,7 +22,7 @@ async function cargarUsuarios() {
       <div><b>${escapeHtml(u.usuario)}</b>
         <span class="chip">${u.admin ? 'Administrador' : 'Usuario'}</span>
         ${u.activo ? '' : '<span class="chip inactivo">Desactivado</span>'}
-        <div class="arxiv-card-meta">${Number(u.conversaciones)} conversaciones · ${Number(u.consultas_hoy)} consultas hoy · último ingreso: ${u.ultimo_ingreso ? new Date(u.ultimo_ingreso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'}</div>
+        <div class="arxiv-card-meta">${Number(u.conversaciones)} ${u.conversaciones === 1 ? 'conversación' : 'conversaciones'} · ${Number(u.consultas_hoy)} consultas hoy · último ingreso: ${u.ultimo_ingreso ? new Date(u.ultimo_ingreso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'}</div>
       </div>
       ${u.admin ? '' : `<div class="arxiv-card-actions">
         <button class="arxiv-btn" onclick="abrirClave(${Number(u.id)})">Restablecer contraseña</button>
@@ -30,7 +30,7 @@ async function cargarUsuarios() {
       </div>`}
     </div>`).join('');
   } catch (e) {
-    caja.innerHTML = `<div class="sidebar-empty">⚠️ ${escapeHtml(e.message)}</div>`;
+    caja.innerHTML = `<div class="sidebar-empty">${icono('alerta')} ${escapeHtml(e.message)}</div>`;
   }
 }
 
@@ -40,9 +40,9 @@ async function crearUsuario(e) {
   try {
     await pedir('/api/admin/usuarios', 'POST', { usuario: form.usuario.value, clave: form.clave.value });
     form.reset();
-    toast('✓ Usuario creado');
+    toast('Usuario creado');
     cargarUsuarios();
-  } catch (err) { toast('⚠️ ' + err.message); }
+  } catch (err) { toast('' + err.message); }
 }
 
 async function activarUsuario(id) {
@@ -52,7 +52,7 @@ async function activarUsuario(id) {
   try {
     await pedir(`/api/admin/usuarios/${id}`, 'PATCH', { activo: !u.activo });
     cargarUsuarios();
-  } catch (e) { toast('⚠️ ' + e.message); }
+  } catch (e) { toast('' + e.message); }
 }
 
 function abrirClave(id = null) {
@@ -77,6 +77,6 @@ async function guardarClave(e) {
     else await pedir(`/api/admin/usuarios/${claveDe}`, 'PATCH', { clave: nueva.value });
     e.target.reset();
     closeModal('clave');
-    toast('✓ Contraseña cambiada');
-  } catch (err) { toast('⚠️ ' + err.message); }
+    toast('Contraseña cambiada');
+  } catch (err) { toast('' + err.message); }
 }

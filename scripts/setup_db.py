@@ -27,15 +27,15 @@ from backend import models  # noqa — registra los modelos
 
 async def main():
     settings = get_settings()
-    print(f"📦 Conectando a: {make_url(settings.database_url).render_as_string(hide_password=True)}")
-    print("⚙️  Creando tablas...")
+    print(f"Conectando a: {make_url(settings.database_url).render_as_string(hide_password=True)}")
+    print(" Creando tablas...")
     try:
         await create_tables()
-        print("✅ Tablas creadas exitosamente:")
+        print("Tablas creadas exitosamente:")
         for tabla in Base.metadata.tables:
             print(f"   • {tabla}")
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"Error: {e}")
         sys.exit(1)
     finally:
         await engine.dispose()
