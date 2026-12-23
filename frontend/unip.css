@@ -11,7 +11,7 @@ svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none;
 
 /* Barra lateral */
 #side { position: fixed; inset: 0 auto 0 0; width: var(--side-w); z-index: 200; color: #fff; display: flex; flex-direction: column; padding: 20px 14px 16px; transition: width .2s, transform .2s;
-  background: linear-gradient(180deg,#44091a 0,#4a0b1e calc(100% - 270px),rgba(68,9,26,0) calc(100% - 220px)), linear-gradient(rgba(68,9,26,.55),rgba(68,9,26,.55)), url(unip_casa.webp) 44% calc(100% - 40px)/135% auto no-repeat, #44091a; }
+  background: linear-gradient(180deg,#44091a,#4a0b1e); }
 .brand { display: flex; gap: 12px; align-items: center; padding: 0 6px 16px; border-bottom: 1px solid rgba(255,255,255,.2); }
 .brand img { width: 46px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
 .brand b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
@@ -22,8 +22,6 @@ svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none;
 #side .nav-tab:hover { background: rgba(255,255,255,.1); color: #fff; }
 #side .nav-tab.active { background: rgba(255,255,255,.18); color: #fff; }
 #side .nav-tab.active::before { content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 4px; border-radius: 0 4px 4px 0; background: #fff; }
-.sfoot { padding: 8px 8px 0; font-size: 11px; }
-.sfoot b { display: block; font-size: 12px; font-weight: 600; } .sfoot span { opacity: .75; }
 
 /* Barra superior */
 .topnav { left: var(--side-w); border: 0; border-bottom: 1px solid var(--gray-200); gap: 14px; transition: left .2s; }
@@ -37,7 +35,7 @@ svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none;
 @media (min-width: 901px) {
   .menu-plegado { --side-w: 76px; }
   .menu-plegado .brand { justify-content: center; }
-  .menu-plegado .brand div, .menu-plegado .nav-grupo, .menu-plegado .nav-tab span, .menu-plegado .sfoot { display: none; }
+  .menu-plegado .brand div, .menu-plegado .nav-grupo, .menu-plegado .nav-tab span, .menu-plegado .portal { display: none; }
   .menu-plegado #side .nav-tab { justify-content: center; }
 }
 
@@ -234,3 +232,12 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .dialogo p { font-size: 13px; color: var(--gray-500); margin-bottom: 18px; }
 .dialogo-botones { display: flex; gap: 10px; }
 .dialogo-botones button { flex: 1; height: 40px; }
+
+/* Portal de la universidad: usa solo el espacio que el menú deja libre */
+#side nav { flex: 0 1 auto; }
+#side .portal { flex: 1 1 0; min-height: 96px; margin: 8px -14px -10px; background: url(unip_portal.webp) center bottom / contain no-repeat; opacity: .8; }
+@media (max-height: 800px) {
+  #side .nav-tab { padding: 5px 14px; margin: 0; }
+  #side .nav-grupo { padding-top: 8px; padding-bottom: 2px; }
+  #side .brand { padding-bottom: 10px; }
+}
