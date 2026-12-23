@@ -6,17 +6,7 @@ function mostrarLogin(crear) {
   if (document.getElementById('login')) return;
   const capa = document.createElement('div');
   capa.id = 'login';
-  // La pantalla es la casona de la universidad: el formulario es su portón
-  const ventana = lado => `<div class="ventana ${lado}"><i class="reja"></i></div>`;
-  capa.innerHTML = `<div class="fachada" aria-hidden="true">
-    <div class="tejado"></div>
-    <div class="balcon"></div>
-    <div class="farol izq"></div><div class="farol der"></div>
-    ${ventana('izq')}${ventana('der')}
-    <div class="matera izq"></div><div class="matera der"></div>
-    <div class="anden"></div>
-  </div>
-  <form class="tarjeta-login" onsubmit="enviarLogin(event)">
+  capa.innerHTML = `<form class="tarjeta-login" onsubmit="enviarLogin(event)">
     <div class="marca"><img src="/static/unip_escudo.png" alt=""><b>Universidad de Pamplona</b></div>
     <p class="sistema">Asistente de Investigación Académica</p>
     <h1>${crear ? 'Crea tu cuenta' : 'Bienvenido(a)'}</h1>
