@@ -9,3 +9,6 @@ tests
 *.json
 **/__pycache__
 .pytest_cache
+docker-compose.yml
+*.bat
+*.ps1

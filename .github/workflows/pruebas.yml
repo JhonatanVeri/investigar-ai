@@ -33,3 +33,15 @@ jobs:
         with:
           node-version: "24"
       - run: for f in frontend/*.js; do node --check "$f"; done
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait
+      - name: La app responde y deja crear la primera cuenta
+        run: |
+          curl -fsS http://localhost:8080/health
+          curl -fsS -X POST http://localhost:8080/api/auth/registro -H "Content-Type: application/json" -d '{"usuario":"prueba","clave":"clave-de-prueba-ci"}'
+      - if: failure()
+        run: docker compose logs

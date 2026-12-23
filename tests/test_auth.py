@@ -35,3 +35,15 @@ def test_cambiar_clave_cierra_las_otras_sesiones(admin, cliente):
 def test_dominio_y_origen_ajenos(admin):
     assert admin.get("/api/sessions", headers={"host": "malo.example"}).status_code == 400
     assert admin.delete("/api/citations", headers={"origin": "http://malo.example"}).status_code == 403
+
+
+def test_registro_detras_de_docker(cliente, monkeypatch):
+    from backend.config import get_settings
+    from backend.routers import auth
+
+    monkeypatch.setattr(auth, "LOCALES", set())  # como si llegara desde la red de Docker
+    datos = {"usuario": "ana", "clave": "clave-de-prueba-1"}
+    c = cliente()
+    assert c.post("/api/auth/registro", json=datos).status_code == 403
+    monkeypatch.setattr(get_settings(), "local_proxy", True)
+    assert c.post("/api/auth/registro", json=datos).status_code == 200

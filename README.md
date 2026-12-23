@@ -228,3 +228,17 @@ Detalle completo de cómo obtener y conectar cada una: [SETUP_APIS.md](SETUP_API
 - **Copias:** `python scripts/respaldo.py`; a diario con `programar_respaldo.ps1`; restaurar en una base vacía con `python scripts/restaurar.py archivo.json`.
 - **Pruebas:** `pip install -r requirements-dev.txt` y `python -m pytest` (usan una base `*_test`).
 - **Publicar con HTTPS:** ver [DESPLIEGUE.md](DESPLIEGUE.md).
+
+## Con Docker
+
+`start-docker.bat` (o `docker compose up -d --build`) levanta la app y su PostgreSQL en http://localhost:8080; `stop-docker.bat` la detiene sin borrar datos. Usa las claves de `.env`.
+
+La base de Docker es **distinta** de la que usa `start.bat`. Para pasar los datos:
+
+```
+python scripts/respaldo.py
+docker compose exec app python scripts/restaurar.py /respaldos/NOMBRE_DEL_ARCHIVO.json
+```
+
+La restauración exige una base vacía. Copias desde Docker: `docker compose exec app python scripts/respaldo.py`.
+`docker compose down -v` **borra** la base de Docker.

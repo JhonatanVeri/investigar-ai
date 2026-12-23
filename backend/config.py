@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     allowed_hosts: str = "localhost,127.0.0.1"
     sql_echo: bool = False
     lan_host: str = ""  # lo define start-red.ps1
+    secret_dir: str = ""     # carpeta para .secret_key (volumen en Docker)
+    local_proxy: bool = False  # el puerto solo se publica en este equipo (docker-compose)
     daily_limit: int = 200  # consultas por usuario y día; 0 = sin límite
     # despliegue con HTTPS
     cookie_secure: bool = False
