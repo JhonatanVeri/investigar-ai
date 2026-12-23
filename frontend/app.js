@@ -58,18 +58,18 @@ function updateBadge() {
     t.textContent = 'Configurar';
   } else if (activeProvider === 'groq' && groqKey) {
     b.className = 'provider-badge groq-mode';
-    t.textContent = 'Groq ⚡';
+    t.textContent = 'Groq ';
   } else if (activeProvider === 'gemini' && geminiKey) {
     b.className = 'provider-badge';
-    t.textContent = 'Gemini ✓';
+    t.textContent = 'Gemini ';
   } else if (groqKey) {
     activeProvider = 'groq';
     b.className = 'provider-badge groq-mode';
-    t.textContent = 'Groq ⚡';
+    t.textContent = 'Groq ';
   } else {
     activeProvider = 'gemini';
     b.className = 'provider-badge';
-    t.textContent = 'Gemini ✓';
+    t.textContent = 'Gemini ';
   }
 }
 
@@ -81,7 +81,7 @@ function toggleProvider() {
   if (activeProvider === 'gemini') {
     if (groqKey) {
       activeProvider = 'groq';
-      toast('⚡ Cambiado a Groq (ultra rápido)');
+      toast('Cambiado a Groq (ultra rápido)');
     } else {
       toast('Configura tu GROQ_API_KEY para alternar a Groq');
       openModal('config');
@@ -89,7 +89,7 @@ function toggleProvider() {
   } else {
     if (geminiKey) {
       activeProvider = 'gemini';
-      toast('✦ Cambiado a Google Gemini');
+      toast('Cambiado a Google Gemini');
     } else {
       toast('Configura tu GEMINI_API_KEY para alternar a Gemini');
       openModal('config');
@@ -124,7 +124,7 @@ function saveKeys() {
   activeProvider = geminiKey ? 'gemini' : 'groq';
   updateBadge();
   closeModal('config');
-  toast('✓ API Keys guardadas');
+  toast('API Keys guardadas');
 }
 
 // ── SESSIONS (REST API) ───────────────────────────────────────────────────────
@@ -224,15 +224,14 @@ function renderSessions() {
     container.innerHTML = '<div class="sidebar-empty">No hay sesiones.<br>Empieza una conversación.</div>';
     return;
   }
-  const icons = { documentos: '📚', chat: '💬', deepsearch: '🔍', agente: '🤖', arxiv: '📄', citas: '📎', hipotesis: '💡', redactar: '✏️' };
   container.innerHTML = tabSessions.map(s => `
     <div class="session-item ${s.id === currentSessionId ? 'active' : ''}" onclick="restoreSession(${s.id})">
-      <div class="session-icon">${icons[s.tab || 'chat'] || '💬'}</div>
+      <div class="session-icon">${iconoDe(s.tab || 'chat')}</div>
       <div class="session-text">
         <div class="session-name">${escapeHtml(s.title || 'Sesión')}</div>
         <div class="session-meta">${s.updated_at ? new Date(s.updated_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
       </div>
-      <button class="session-delete" onclick="deleteSession(event,${s.id})" title="Eliminar sesión">✕</button>
+      <button class="session-delete" onclick="deleteSession(event,${s.id})" title="Eliminar sesión">${icono('cerrar')}</button>
     </div>`).join('');
 }
 
@@ -315,7 +314,7 @@ async function saveCurrentSession(tab, userMsg) {
       }
       renderSessions();
     } catch (e) {
-      toast('⚠️ No se pudo guardar la sesión en base de datos');
+      toast('No se pudo guardar la sesión en base de datos');
       return false;
     }
   }
@@ -325,6 +324,7 @@ async function saveCurrentSession(tab, userMsg) {
 // ── AI API ────────────────────────────────────────────────────────────────────
 // Con onText la respuesta llega por partes: recibe el texto acumulado
 async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null) {
+  systemPrompt += '\n\nNo uses emojis.';
   if (activeProvider === 'groq' && groqKey) {
     return await _callGroq(systemPrompt, messages, onText);
   }
@@ -338,7 +338,7 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
     } catch (err) {
       console.warn('Gemini no disponible:', err.message);
       if (groqKey) {
-        toast('⚡ Gemini saturado (503) → Usando Groq automáticamente');
+        toast('Gemini saturado: usando Groq automáticamente');
         activeProvider = 'groq';
         updateBadge();
         return await _callGroq(systemPrompt, messages, onText);
@@ -437,7 +437,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   let text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
   if (!text && candidate?.finishReason) {
     if (candidate.finishReason === 'SAFETY') {
-      text = '⚠️ La respuesta fue restringida por las políticas de seguridad del modelo.';
+      text = 'La respuesta fue restringida por las políticas de seguridad del modelo.';
     } else {
       text = `[Sin respuesta del modelo - Estado: ${candidate.finishReason}]`;
     }
@@ -616,7 +616,7 @@ async function runAgent() {
   await apiAddMessage(sesion, 'user', objective);
 
   const steps = [
-    '✦ Consultando fuentes de información...',
+    'Consultando fuentes de información...',
     'Analizando delimitación del objetivo...',
     'Explorando estado del arte y papers...',
     'Detectando vacíos y áreas de oportunidad...',
@@ -637,7 +637,7 @@ async function runAgent() {
 
     stepEls.forEach(el => {
       el.className = 'agent-step done';
-      el.innerHTML = '✓ ' + (el.dataset.text || '');
+      el.innerHTML = icono('check') + ' ' + escapeHtml(el.dataset.text || '');
     });
 
     const msgDiv = vivo.terminar(result.text);
@@ -685,26 +685,26 @@ async function runGeminiSearch() {
     let sourcesHtml = '';
     if (result.sources?.length) {
       sourcesHtml = `<div class="msg-sources" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">
-        <div class="msg-source-label">🌐 Fuentes (${result.sources.length})</div>
-        ${result.sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${escapeHtml(getDomain(s.uri))}</a>`).join('')}
+        <div class="msg-source-label">${icono('web')} Fuentes (${result.sources.length})</div>
+        ${result.sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(getDomain(s.uri))}</a>`).join('')}
       </div>`;
     }
 
     results.innerHTML = `<div class="arxiv-card">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:100px;background:var(--green-soft);color:var(--green-dark);border:1px solid var(--green-mid)">✦ ${activeProvider === 'gemini' ? currentModel : 'Groq'}</span>
+        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:100px;background:var(--green-soft);color:var(--green-dark);border:1px solid var(--green-mid)">${icono('ia')} ${activeProvider === 'gemini' ? currentModel : 'Groq'}</span>
         <span style="font-size:11px;color:var(--gray-400)">${new Date().toLocaleDateString('es-CO')}</span>
       </div>
       <div class="arxiv-card-title">${escapeHtml(query)}</div>
       <div style="font-size:13px;line-height:1.75;color:var(--gray-700);margin-top:8px">${renderMarkdown(result.text)}</div>
       ${sourcesHtml}
       <div class="arxiv-card-actions" style="margin-top:14px">
-        <button class="arxiv-btn green" onclick="sendLastDeepSearchToChat()">💬 Analizar en Chat</button>
-        <button class="arxiv-btn" onclick="copyLastDeepSearch()">⎘ Copiar</button>
+        <button class="arxiv-btn green" onclick="sendLastDeepSearchToChat()">${icono('chat')} Analizar en Chat</button>
+        <button class="arxiv-btn" onclick="copyLastDeepSearch()">${icono('copiar')} Copiar</button>
       </div>
     </div>`;
   } catch (e) {
-    results.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Error en la búsqueda</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
+    results.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('alerta')}</div><div class="empty-title">Error en la búsqueda</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
   }
 
   if (btn) btn.disabled = false;
@@ -750,7 +750,7 @@ async function searchArxiv() {
     const entries = xml.querySelectorAll('entry');
 
     if (!entries.length) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">Sin resultados</div><div class="empty-sub">Prueba con otros términos de búsqueda.</div></div>';
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('buscar')}</div><div class="empty-title">Sin resultados</div><div class="empty-sub">Prueba con otros términos de búsqueda.</div></div>`;
       return;
     }
 
@@ -780,20 +780,20 @@ async function searchArxiv() {
 
       cardsHtml += `<div class="arxiv-card">
         <div class="arxiv-card-title">${escapeHtml(title)}</div>
-        <div class="arxiv-card-meta"><span>👤 ${escapeHtml(authorStr)}</span><span>📅 ${published}</span></div>
+        <div class="arxiv-card-meta"><span>${icono('persona')} ${escapeHtml(authorStr)}</span><span>${icono('calendario')} ${published}</span></div>
         <div class="arxiv-card-abstract">${escapeHtml(summary.length > 280 ? summary.substring(0, 280) + '...' : summary)}</div>
         <div class="arxiv-card-actions">
-          <a href="https://arxiv.org/abs/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">🔗 Ver</button></a>
-          <a href="https://arxiv.org/pdf/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">📄 PDF</button></a>
-          <button class="arxiv-btn green" onclick="openCiteModalById('${arxivId}')">📎 Citar</button>
-          <button class="arxiv-btn primary" onclick="analyzeArxivById('${arxivId}')">✦ Analizar</button>
+          <a href="https://arxiv.org/abs/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">${icono('enlace')} Ver</button></a>
+          <a href="https://arxiv.org/pdf/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">${icono('word')} PDF</button></a>
+          <button class="arxiv-btn green" onclick="openCiteModalById('${arxivId}')">${icono('adjunto')} Citar</button>
+          <button class="arxiv-btn primary" onclick="analyzeArxivById('${arxivId}')">${icono('ia')} Analizar</button>
         </div>
       </div>`;
     });
 
     container.innerHTML = cardsHtml;
   } catch (e) {
-    container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('alerta')}</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
   }
 }
 
@@ -877,14 +877,14 @@ async function saveCitation() {
   savedCitations.unshift(saved);
   renderCitations();
   closeModal('cite');
-  toast('✓ Cita guardada');
+  toast('Cita guardada');
 }
 
 function renderCitations() {
   const list = document.getElementById('citations-list');
   if (!list) return;
   if (!savedCitations.length) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📎</div><div class="empty-title">Sin citas guardadas</div><div class="empty-sub">Busca en ArXiv y haz clic en "Citar", o genera una manualmente arriba.</div></div>';
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('adjunto')}</div><div class="empty-title">Sin citas guardadas</div><div class="empty-sub">Busca en ArXiv y haz clic en "Citar", o genera una manualmente arriba.</div></div>`;
     return;
   }
   list.innerHTML = savedCitations.map(c => `
@@ -895,9 +895,9 @@ function renderCitations() {
       <div class="citation-label">IEEE</div>
       <div class="citation-format">${escapeHtml(c.ieee)}</div>
       <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'apa')">⎘ APA</button>
-        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'ieee')">⎘ IEEE</button>
-        <button class="arxiv-btn" style="margin-left:auto;color:#dc2626" onclick="deleteCitationById(${c.id})">✕</button>
+        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'apa')">${icono('copiar')} APA</button>
+        <button class="arxiv-btn" onclick="copyCitationById(${c.id}, 'ieee')">${icono('copiar')} IEEE</button>
+        <button class="arxiv-btn" style="margin-left:auto;color:#dc2626" onclick="deleteCitationById(${c.id})">${icono('cerrar')}</button>
       </div>
     </div>`).join('');
 }
@@ -905,7 +905,7 @@ function renderCitations() {
 function copyCitationById(id, fmt) {
   const c = savedCitations.find(x => x.id === id);
   if (!c || !c[fmt]) return;
-  navigator.clipboard.writeText(c[fmt]).then(() => toast(`✓ ${fmt.toUpperCase()} copiado`));
+  navigator.clipboard.writeText(c[fmt]).then(() => toast(`${fmt.toUpperCase()} copiado`));
 }
 
 async function deleteCitationById(id) {
@@ -920,7 +920,7 @@ function copyAllCitations(fmt) {
     toast('No hay citas guardadas');
     return;
   }
-  navigator.clipboard.writeText(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`✓ Citas ${fmt.toUpperCase()} copiadas`));
+  navigator.clipboard.writeText(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`Citas ${fmt.toUpperCase()} copiadas`));
 }
 
 function exportCitationsTXT() {
@@ -961,7 +961,7 @@ async function generateManualCitation() {
     renderCitations();
     input.value = '';
     autoResize(input);
-    toast('✓ Cita generada y guardada');
+    toast('Cita generada y guardada');
   } catch (e) { toast('Error: ' + e.message); }
   input.disabled = false;
 }
@@ -996,10 +996,10 @@ function appendMsg(tab, role, textContent, isMarkdown = false) {
   if (!container) return null;
   const div = document.createElement('div');
   div.className = 'msg ' + role;
-  const icon   = role === 'agent' ? '🤖' : role === 'user' ? '👤' : '✦';
+  const icon   = icono(role === 'agent' ? 'robot' : role === 'user' ? 'persona' : 'ia');
   const bubble = isMarkdown ? renderMarkdown(textContent) : escapeHtml(textContent).replace(/\n/g, '<br>');
   const providerTag = role !== 'user' ? `<span class="msg-provider-tag ${activeProvider === 'groq' ? 'groq' : ''}">${activeProvider}</span>` : '';
-  div.innerHTML = `<div class="msg-avatar">${icon}</div><div class="msg-content"><div class="msg-bubble">${bubble}</div><div class="msg-actions"><button class="msg-action-btn" onclick="copyBubble(this)">📋 Copiar</button>${providerTag}</div></div>`;
+  div.innerHTML = `<div class="msg-avatar">${icon}</div><div class="msg-content"><div class="msg-bubble">${bubble}</div><div class="msg-actions"><button class="msg-action-btn" onclick="copyBubble(this)">${icono('copiar')} Copiar</button>${providerTag}</div></div>`;
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
   return div;
@@ -1044,7 +1044,7 @@ function addSources(msgDiv, sources) {
   if (!bubble) return;
   const div = document.createElement('div');
   div.className = 'msg-sources';
-  div.innerHTML = `<div class="msg-source-label">🌐 Fuentes (${sources.length})</div>${sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${escapeHtml(getDomain(s.uri))}</a>`).join('')}`;
+  div.innerHTML = `<div class="msg-source-label">${icono('web')} Fuentes (${sources.length})</div>${sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(getDomain(s.uri))}</a>`).join('')}`;
   bubble.appendChild(div);
 }
 
@@ -1070,7 +1070,7 @@ function showTyping(tab) {
   const d = document.createElement('div');
   d.className = 'msg ai';
   d.id = 'typing-' + tab;
-  d.innerHTML = '<div class="msg-avatar">✦</div><div class="msg-content"><div class="msg-bubble"><div class="typing-dots"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div></div>';
+  d.innerHTML = `<div class="msg-avatar">${icono('ia')}</div><div class="msg-content"><div class="msg-bubble"><div class="typing-dots"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div></div>`;
   c.appendChild(d);
   c.scrollTop = c.scrollHeight;
 }
@@ -1083,8 +1083,8 @@ function copyBubble(btn) {
   const bubble = btn.closest('.msg-content')?.querySelector('.msg-bubble');
   if (!bubble) return;
   navigator.clipboard.writeText(bubble.innerText).then(() => {
-    btn.textContent = '✓';
-    setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1500);
+    btn.innerHTML = icono('check');
+    setTimeout(() => { btn.innerHTML = icono('copiar') + ' Copiar'; }, 1500);
   }).catch(() => toast('No se pudo copiar'));
 }
 
@@ -1147,7 +1147,7 @@ function handlePDF(event, tab) {
   r.onload = e => {
     pdfData[tab] = { base64: e.target.result.split(',')[1], name: file.name };
     const chip = document.getElementById('pdf-chip-' + tab);
-    if (chip) chip.innerHTML = `<div class="pdf-chip">📄 ${escapeHtml(file.name)}<span class="pdf-chip-remove" onclick="removePDF('${tab}')">×</span></div>`;
+    if (chip) chip.innerHTML = `<div class="pdf-chip">${icono('word')} ${escapeHtml(file.name)}<span class="pdf-chip-remove" onclick="removePDF('${tab}')">×</span></div>`;
   };
   r.readAsDataURL(file);
   event.target.value = '';
@@ -1162,7 +1162,7 @@ function removePDF(tab) {
 function toggleSearch(tab) {
   webSearchEnabled[tab] = !webSearchEnabled[tab];
   document.getElementById('websearch-' + tab)?.classList.toggle('active', webSearchEnabled[tab]);
-  toast(webSearchEnabled[tab] ? '🔍 Web Search activado' : 'Web Search desactivado');
+  toast(webSearchEnabled[tab] ? 'Web Search activado' : 'Web Search desactivado');
 }
 
 function setModel(btn, model) {
@@ -1225,7 +1225,7 @@ function copyAll(tab) {
     toast('No hay mensajes para copiar');
     return;
   }
-  navigator.clipboard.writeText(lines.join('\n\n')).then(() => toast('✓ Copiado al portapapeles'));
+  navigator.clipboard.writeText(lines.join('\n\n')).then(() => toast('Copiado al portapapeles'));
 }
 
 function downloadFile(name, content) {

@@ -60,7 +60,6 @@ function renderInicio() {
     caja.innerHTML = esqueleto(3, 'Cargando tu actividad...');
     return;
   }
-  const motores = [geminiKey && 'Gemini', groqKey && 'Groq'].filter(Boolean);
   const nombres = Object.fromEntries(HERRAMIENTAS.map(h => [h[0], h[1]]));
 
   caja.innerHTML = `
@@ -72,11 +71,7 @@ function renderInicio() {
       ${kpi('vino', 'chat', 'Conversaciones', sessions.length, 'guardadas en el historial')}
       ${kpi('azul', 'citas', 'Citas guardadas', savedCitations.length, 'en APA e IEEE')}
       ${kpi('gris', 'agente', 'Investigaciones', sessions.filter(s => s.tab === 'agente').length, 'hechas con el agente')}
-      ${kpi('oro', 'detector', 'Motores de IA', motores.length, motores.join(' y ') || 'sin configurar')}
-    </div>
-    <div class="rejilla">
-      ${HERRAMIENTAS.map(([id, nombre, nota, color]) =>
-        `<button class="kpi acceso" onclick="irA('${id}', this)"><div class="sq ${color}">${iconoDe(id)}</div><div><b>${nombre}</b><span>${nota}</span></div></button>`).join('')}
+      ${kpi('oro', 'proyectos', 'Proyectos', proyectos.length, 'con instrucciones y archivos')}
     </div>
     <div class="arxiv-card">
       <div class="arxiv-card-title">Actividad reciente</div>

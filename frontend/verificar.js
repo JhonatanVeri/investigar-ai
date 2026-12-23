@@ -1,9 +1,9 @@
 // ── VERIFICADOR DE REFERENCIAS ───────────────────────────────────────────────
 const VER_ESTADOS = {
-  encontrada:    ['✅ Encontrada', '#16a34a'],
-  revisar:       ['⚠️ Revisar', '#d97706'],
-  no_encontrada: ['❌ No encontrada', '#dc2626'],
-  error:         ['↻ Sin consultar', '#6b7280']
+  encontrada:    ['Encontrada', '#16a34a'],
+  revisar:       ['Revisar', '#d97706'],
+  no_encontrada: ['No encontrada', '#dc2626'],
+  error:         ['Sin consultar', '#6b7280']
 };
 
 async function verificarReferencias() {
@@ -25,14 +25,14 @@ async function verificarReferencias() {
     salida.innerHTML = (await r.json()).map(v => {
       const [etiqueta, color] = VER_ESTADOS[v.estado];
       const enlace = /^https:\/\//.test(v.url)
-        ? `<div style="margin-top:6px"><a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="source-chip">🔗 ${escapeHtml(v.titulo || v.url)}</a></div>` : '';
+        ? `<div style="margin-top:6px"><a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(v.titulo || v.url)}</a></div>` : '';
       return `<div class="citation-card">
         <div class="citation-label" style="color:${color}">${etiqueta}${v.detalle ? ' — ' + escapeHtml(v.detalle) : ''}</div>
         <div class="citation-format">${escapeHtml(v.referencia)}</div>${enlace}
       </div>`;
     }).join('');
   } catch (e) {
-    salida.innerHTML = `<div class="sidebar-empty">⚠️ ${escapeHtml(e.message)}</div>`;
+    salida.innerHTML = `<div class="sidebar-empty">${icono('alerta')} ${escapeHtml(e.message)}</div>`;
   }
   btn.disabled = false;
 }

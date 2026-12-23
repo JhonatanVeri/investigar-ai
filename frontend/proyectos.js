@@ -8,6 +8,7 @@ async function cargarProyectos() {
   if (proyectoActivo && !proyectos.some(p => p.id === proyectoActivo)) await elegirProyecto(null);
   pintarSelector();
   pintarProyectos();
+  if (currentTab === 'inicio') renderInicio();
 }
 
 function pintarSelector() {
@@ -100,10 +101,10 @@ async function guardarProyecto(e) {
     const p = await pedir(editando ? `/api/projects/${editando}` : '/api/projects', editando ? 'PATCH' : 'POST', datos);
     const nuevo = !editando;
     await cargarProyectos();
-    toast('✓ Proyecto guardado');
+    toast('Proyecto guardado');
     if (nuevo) await editarProyecto(p.id); // queda abierto para subir sus archivos
     else closeModal('proyectos');
-  } catch (err) { toast('⚠️ ' + err.message); }
+  } catch (err) { toast('' + err.message); }
 }
 
 async function pintarArchivos() {
@@ -120,7 +121,7 @@ async function pintarArchivos() {
 async function quitarArchivo(id) {
   if (!confirm('¿Eliminar este documento?')) return;
   const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-  if (!r.ok) return toast('⚠️ No se pudo eliminar');
+  if (!r.ok) return toast('No se pudo eliminar');
   await refrescarArchivos();
 }
 
@@ -132,7 +133,7 @@ async function refrescarArchivos() {
 async function borrarProyecto(id) {
   if (!confirm('¿Eliminar el proyecto? Sus conversaciones, citas y documentos se conservan.')) return;
   const r = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
-  if (!r.ok) return toast('⚠️ No se pudo eliminar');
+  if (!r.ok) return toast('No se pudo eliminar');
   await cargarProyectos();
 }
 
@@ -141,8 +142,8 @@ async function moverConversacion() {
     await pedir(`/api/sessions/${conversacionAbierta}`, 'PATCH', { project_id: editando });
     await Promise.all([loadSessions(), cargarProyectos()]);
     closeModal('proyectos');
-    toast('✓ Conversación movida');
-  } catch (e) { toast('⚠️ ' + e.message); }
+    toast('Conversación movida');
+  } catch (e) { toast('' + e.message); }
 }
 
 // ── Documentos ──
@@ -157,7 +158,7 @@ function pintarDocumentos() {
   caja.innerHTML = documentos.map(d => `<label class="doc-chip">
     <input type="checkbox" ${marcados.has(d.id) ? 'checked' : ''} onchange="marcarDocumento(${Number(d.id)}, this.checked)">
     <span>${escapeHtml(d.name)}</span><small>${Number(d.words)} palabras</small>
-    <button type="button" onclick="borrarDocumento(event, ${Number(d.id)})" title="Eliminar">✕</button>
+    <button type="button" onclick="borrarDocumento(event, ${Number(d.id)})" title="Eliminar">${icono('cerrar')}</button>
   </label>`).join('') || '<span class="sidebar-empty">Sube tus PDF, Word o TXT para preguntar sobre ellos.</span>';
 }
 
@@ -169,7 +170,7 @@ function marcarDocumento(id, si) {
 function marcarSubida(nombre) {
   for (const boton of document.querySelectorAll('[data-subir]')) {
     boton.disabled = Boolean(nombre);
-    boton.textContent = nombre ? `⏳ Leyendo ${nombre}…` : boton.dataset.subir;
+    boton.innerHTML = nombre ? `${icono('reloj')} Leyendo ${escapeHtml(nombre)}…` : `${icono('adjunto')} ${boton.dataset.subir}`;
   }
 }
 
@@ -187,7 +188,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status);
       if (proyecto === proyectoActivo) marcados.add(d.id);
-    } catch (e) { toast(`⚠️ ${archivo.name}: ${e.message}`); }
+    } catch (e) { toast(`${archivo.name}: ${e.message}`); }
     marcarSubida(null);
     await Promise.all([cargarDocumentos(), cargarProyectos()]); // cada archivo aparece al terminar
     if (editando) await pintarArchivos();
@@ -198,7 +199,7 @@ async function borrarDocumento(event, id) {
   event.preventDefault();
   if (!confirm('¿Eliminar este documento?')) return;
   const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-  if (!r.ok) return toast('⚠️ No se pudo eliminar');
+  if (!r.ok) return toast('No se pudo eliminar');
   await Promise.all([cargarDocumentos(), cargarProyectos()]);
 }
 
@@ -303,7 +304,7 @@ document.addEventListener('click', async e => {
     document.getElementById('texto-fuente').innerHTML = resaltar(d.text, parrafo);
     openModal('fuente');
     document.querySelector('#texto-fuente mark')?.scrollIntoView({ block: 'center' });
-  } catch (err) { toast('⚠️ ' + err.message); }
+  } catch (err) { toast('' + err.message); }
 });
 
 // ── Conversación a Word ──
