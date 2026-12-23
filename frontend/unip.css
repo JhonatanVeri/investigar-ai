@@ -223,3 +223,14 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .usuario-acciones .ico { width: 17px; height: 17px; }
 @media (max-width: 900px) { .usuario-datos { display: none; } .nav-right { overflow: visible; } .usuario-menu { position: fixed; top: var(--nav-h); right: 8px; width: min(290px, calc(100vw - 16px)); } }
 .tool-btn { white-space: nowrap; }
+
+/* Confirmaciones */
+.dialogo { margin: auto; width: min(380px, calc(100vw - 32px)); padding: 26px 24px 20px; border: 0; border-radius: 22px; text-align: center; box-shadow: var(--shadow-lg); font-family: 'Poppins', sans-serif; animation: modalIn .2s ease; }
+.dialogo::backdrop { background: rgba(17,21,74,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.dialogo-icono { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fdf1d8; color: #b7791f; margin-bottom: 12px; }
+.dialogo-icono.peligro { background: #fbe9e9; color: #b01826; }
+.dialogo-icono .ico { width: 24px; height: 24px; }
+.dialogo h2 { font-size: 17px; color: var(--black); margin-bottom: 6px; overflow-wrap: anywhere; }
+.dialogo p { font-size: 13px; color: var(--gray-500); margin-bottom: 18px; }
+.dialogo-botones { display: flex; gap: 10px; }
+.dialogo-botones button { flex: 1; height: 40px; }

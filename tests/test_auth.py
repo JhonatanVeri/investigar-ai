@@ -47,3 +47,28 @@ def test_registro_detras_de_docker(cliente, monkeypatch):
     assert c.post("/api/auth/registro", json=datos).status_code == 403
     monkeypatch.setattr(get_settings(), "local_proxy", True)
     assert c.post("/api/auth/registro", json=datos).status_code == 200
+
+
+def test_adoptar_el_historial_conserva_las_fechas(cliente):
+    from datetime import datetime, timezone
+
+    from sqlalchemy import select
+
+    from backend.db.database import AsyncSessionLocal
+    from backend.models import Session
+
+    antes = datetime(2025, 3, 1, 12, tzinfo=timezone.utc)
+
+    async def sembrar():
+        async with AsyncSessionLocal() as db:
+            db.add(Session(title="vieja", updated_at=antes))
+            await db.commit()
+
+    async def fecha():
+        async with AsyncSessionLocal() as db:
+            return await db.scalar(select(Session.updated_at))
+
+    c = cliente()
+    c.portal.call(sembrar)
+    assert c.post("/api/auth/registro", json={"usuario": "ana", "clave": "clave-de-prueba-1"}).status_code == 200
+    assert c.portal.call(fecha) == antes

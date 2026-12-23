@@ -50,11 +50,12 @@ async function cerrarSesion() {
 // Avatar con nombre y rol; desde ahí se cambia la contraseña y se cierra sesión
 function pintarUsuario(nombre, rol) {
   const n = escapeHtml(nombre);
+  const corto = escapeHtml(nombre.split('@')[0]);
   const avatar = `<span class="avatar">${escapeHtml(nombre.charAt(0).toUpperCase())}</span>`;
   const caja = document.createElement('div');
   caja.className = 'usuario';
   caja.innerHTML = `<button type="button" class="usuario-boton" aria-haspopup="true" aria-expanded="false">
-      <span class="usuario-datos"><b>${n}</b><small>${rol}</small></span>${avatar}
+      <span class="usuario-datos"><b>${corto}</b><small>${rol}</small></span>${avatar}
     </button>
     <div class="usuario-menu" hidden>
       <div class="usuario-ficha">${avatar}<b>${n}</b><small>${rol}</small></div>

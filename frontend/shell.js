@@ -103,7 +103,7 @@ for (const nombre of ['renderSessions', 'renderCitations', 'updateBadge']) {
 const borrarSesion = deleteSession;
 deleteSession = async function (e, id) {
   e.stopPropagation();
-  if (confirm('¿Eliminar esta conversación? No se puede deshacer.')) await borrarSesion(e, id);
+  if (await confirmar('No se puede deshacer.', { titulo: '¿Eliminar esta conversación?', aceptar: 'Eliminar' })) await borrarSesion(e, id);
 };
 
 const abrirSesion = restoreSession;

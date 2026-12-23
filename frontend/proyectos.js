@@ -119,7 +119,7 @@ async function pintarArchivos() {
 }
 
 async function quitarArchivo(id) {
-  if (!confirm('¿Eliminar este documento?')) return;
+  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar este documento?', aceptar: 'Eliminar' })) return;
   const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
   if (!r.ok) return toast('No se pudo eliminar');
   await refrescarArchivos();
@@ -131,7 +131,7 @@ async function refrescarArchivos() {
 }
 
 async function borrarProyecto(id) {
-  if (!confirm('¿Eliminar el proyecto? Sus conversaciones, citas y documentos se conservan.')) return;
+  if (!await confirmar('Sus conversaciones, citas y documentos se conservan.', { titulo: '¿Eliminar el proyecto?', aceptar: 'Eliminar' })) return;
   const r = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
   if (!r.ok) return toast('No se pudo eliminar');
   await cargarProyectos();
@@ -197,7 +197,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
 
 async function borrarDocumento(event, id) {
   event.preventDefault();
-  if (!confirm('¿Eliminar este documento?')) return;
+  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar este documento?', aceptar: 'Eliminar' })) return;
   const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
   if (!r.ok) return toast('No se pudo eliminar');
   await Promise.all([cargarDocumentos(), cargarProyectos()]);
@@ -238,10 +238,10 @@ const PLANTILLAS = {
   metodologia: 'Eres metodólogo de investigación. Antes de responder, identifica el enfoque, el diseño, las variables y la muestra. Señala sesgos y amenazas a la validez y sugiere cómo corregirlos.'
 };
 
-function usarPlantilla(sel) {
+async function usarPlantilla(sel) {
   const campo = sel.form.instrucciones;
   if (!PLANTILLAS[sel.value]) return;
-  if (campo.value.trim() && !confirm('¿Reemplazar las instrucciones actuales?')) return;
+  if (campo.value.trim() && !await confirmar('Se perderá lo que escribiste.', { titulo: '¿Reemplazar las instrucciones?', aceptar: 'Reemplazar', peligro: false })) return;
   campo.value = PLANTILLAS[sel.value];
 }
 
