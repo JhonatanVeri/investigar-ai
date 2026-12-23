@@ -44,7 +44,8 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)):
 async def registro(data: Credenciales, request: Request, response: Response,
                    db: AsyncSession = Depends(get_db)):
     """Solo crea la PRIMERA cuenta y solo desde este equipo."""
-    if not get_settings().web_registration or request.client.host not in LOCALES:
+    s = get_settings()  # dentro de Docker el navegador no llega como 127.0.0.1
+    if not s.web_registration or not (s.local_proxy or request.client.host in LOCALES):
         raise HTTPException(403, "La primera cuenta se crea desde el equipo del servidor")
     if await _hay_usuarios(db):
         raise HTTPException(403, "El registro está cerrado")

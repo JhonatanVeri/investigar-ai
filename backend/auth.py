@@ -28,7 +28,8 @@ def _secreto() -> bytes:
     clave = get_settings().secret_key
     if len(clave) >= 32 and "cambia" not in clave.lower():
         return clave.encode()
-    archivo = Path(__file__).resolve().parent.parent / ".secret_key"
+    carpeta = get_settings().secret_dir or Path(__file__).resolve().parent.parent
+    archivo = Path(carpeta) / ".secret_key"
     if not archivo.exists():
         archivo.write_text(secrets.token_hex(32), encoding="ascii")
     return archivo.read_text(encoding="ascii").strip().encode()
