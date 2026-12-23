@@ -933,7 +933,7 @@ function exportCitationsTXT() {
 
 async function clearCitationsAll() {
   if (!savedCitations.length) return;
-  if (!confirm('¿Eliminar todas las citas guardadas?')) return;
+  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar todas las citas guardadas?', aceptar: 'Eliminar' })) return;
   await apiClearCitations();
   savedCitations = [];
   renderCitations();

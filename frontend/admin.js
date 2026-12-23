@@ -48,7 +48,7 @@ async function crearUsuario(e) {
 async function activarUsuario(id) {
   const u = usuarios.find(x => x.id === id);
   if (!u) return;
-  if (u.activo && !confirm(`¿Desactivar a ${u.usuario}? No podrá ingresar; sus datos se conservan.`)) return;
+  if (u.activo && !await confirmar('No podrá ingresar; sus datos se conservan.', { titulo: `¿Desactivar a ${u.usuario}?`, aceptar: 'Desactivar', peligro: false })) return;
   try {
     await pedir(`/api/admin/usuarios/${id}`, 'PATCH', { activo: !u.activo });
     cargarUsuarios();

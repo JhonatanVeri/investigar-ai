@@ -56,8 +56,10 @@ async def registro(data: Credenciales, request: Request, response: Response,
     db.add(usuario)
     await db.flush()
     # el historial que ya existía pasa a la primera cuenta
-    for modelo in (Session, Citation):
-        await db.execute(update(modelo).where(modelo.user_id.is_(None)).values(user_id=usuario.id))
+    # updated_at se fija a sí mismo para que onupdate no ponga la fecha de hoy
+    await db.execute(update(Session).where(Session.user_id.is_(None))
+                     .values(user_id=usuario.id, updated_at=Session.updated_at))
+    await db.execute(update(Citation).where(Citation.user_id.is_(None)).values(user_id=usuario.id))
     await db.commit()
     _entrar(response, request, usuario)
     return {"usuario": usuario.username}
