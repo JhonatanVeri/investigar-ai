@@ -6,8 +6,9 @@ Proyecto del **Semillero de Investigación en Ingeniería de Sistemas (SIIS)**.
 
 - **Grupo de investigación:** Ciencias Computacionales (CICOM)
 - **Programa:** Ingeniería de Sistemas, Facultad de Ingenierías y Arquitectura
-- **Director del semillero y tutor del proyecto:** William Mauricio Rojas Contreras (director del grupo CICOM)
-- **Coordinador del semillero:** José Orlando Maldonado Bautista
+- **Director de la investigación:** William Mauricio Rojas Contreras
+- **Director del grupo CICOM:** William Mauricio Rojas Contreras
+- **Director del semillero:** José Orlando Maldonado Bautista
 
 El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a la institución.
 
