@@ -220,6 +220,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status);
       if (proyecto === proyectoActivo && marcados.size < MAX_MARCADOS) marcados.add(d.id);
+      toast(`${archivo.name} cargado`);
       avisarPaginasVacias(d.paginas_sin_texto);
     } catch (e) { toast(`${archivo.name}: ${e.message}`); }
     marcarSubida(null);

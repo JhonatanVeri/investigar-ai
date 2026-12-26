@@ -273,3 +273,10 @@ mark.ia { background: #f7dada; border-bottom: 2px solid #ad3333; padding: 0 1px;
 .main .panel-content { padding-bottom: 76px; }
 @media (max-width: 900px) { #ayuda-boton { right: 8px; bottom: 16px; width: 38px; height: 38px; } .main .input-area { padding-right: 54px; } .input-toolbar { flex-wrap: wrap; } .input-toolbar .send-btn { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { .tutorial-foco, .tutorial-tarjeta { transition: none; } }
+
+/* Check que se dibuja al confirmar algo */
+.toast .draw-check { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; fill: none; stroke: #4ade80; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.draw-check * { stroke-dasharray: 1; animation: trazo .35s ease-out both; }
+.draw-check path { animation-delay: .25s; }
+@keyframes trazo { from { stroke-dashoffset: 1; } }
+@media (prefers-reduced-motion: reduce) { .draw-check * { animation: none; } }
