@@ -2,8 +2,11 @@
 
 Asistente de investigación académica de la Universidad de Pamplona.
 
-Proyecto del **semillero de investigación SIIS** del programa de Ingeniería de Sistemas.
-**Docente director:** Mauricio Rojas.
+Proyecto del **Semillero de Investigación en Ingeniería de Sistemas (SIIS)**.
+
+- **Grupo de investigación:** Ciencias Computacionales (CICOM)
+- **Programa:** Ingeniería de Sistemas, Facultad de Ingenierías y Arquitectura
+- **Docente director:** William Mauricio Rojas Contreras
 
 El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a la institución.
 
