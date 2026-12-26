@@ -1,7 +1,11 @@
-# Crea una tarea de Windows que copia la base todos los días a las 8 p. m.
+# Crea una tarea de Windows que copia la base todos los dias a las 8 p. m.
+#   .\programar_respaldo.ps1          base de Docker
+#   .\programar_respaldo.ps1 -Local   base que usa start.bat
 # Para quitarla:  Unregister-ScheduledTask -TaskName "InvestigarAI-respaldo"
-$python = (Get-Command python).Source
-$accion = New-ScheduledTaskAction -Execute $python -Argument "scripts\respaldo.py" -WorkingDirectory $PSScriptRoot
+param([switch]$Local)
+$orden = "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\respaldo.ps1`""
+if ($Local) { $orden += " -Local" }
+$accion = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $orden -WorkingDirectory $PSScriptRoot
 $hora = New-ScheduledTaskTrigger -Daily -At 20:00
 $opciones = New-ScheduledTaskSettingsSet -StartWhenAvailable
-Register-ScheduledTask -TaskName "InvestigarAI-respaldo" -Action $accion -Trigger $hora -Settings $opciones
+Register-ScheduledTask -TaskName "InvestigarAI-respaldo" -Action $accion -Trigger $hora -Settings $opciones -Force

@@ -55,7 +55,7 @@ python scripts/setup_db.py
 
 | Variable | Para qué sirve |
 |---|---|
-| `SECRET_KEY` | Valor arbitrario usado como semilla interna de la app. Cambialo por un string aleatorio propio en producción. |
+| `SECRET_KEY` | Firma las sesiones. Con menos de 32 caracteres la app genera una y la guarda en `.secret_key`. |
 | `APP_ENV` | `development` o `production`. Informativo, no cambia lógica crítica. |
 | `ALLOWED_ORIGINS` | Dominios permitidos por CORS, separados por coma (ej: `https://tu-dominio.com`). Si lo dejás vacío, se abre a `*` (cualquier origen), lo cual **no es recomendable en producción**. |
 
@@ -64,10 +64,12 @@ python scripts/setup_db.py
 ```bash
 pip install -r requirements.txt
 python scripts/setup_db.py
-uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
-Abrí `http://localhost:8080`. Si `/config` responde con tus keys, el frontend las toma automáticamente. Si no configuraste ninguna, la app te va a pedir que las ingreses manualmente desde el modal de configuración (se guardan solo en `sessionStorage` del navegador, no en el servidor).
+Abrí `http://localhost:8080` y creá tu cuenta. Las claves del `.env` se quedan en el servidor. Si no configuraste ninguna, podés escribirlas en el menú de usuario → **Claves de IA** (se guardan solo en `sessionStorage` del navegador).
+
+Con Docker (`docker compose up -d --build`) no hace falta configurar `DATABASE_URL`.
 
 ## 7. Si una clave se filtró
 

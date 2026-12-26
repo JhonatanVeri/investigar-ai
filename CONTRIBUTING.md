@@ -4,7 +4,7 @@ Pasos para clonar el proyecto y empezar a trabajar en tu propia computadora.
 
 ## 1. Aceptar la invitación al repo
 
-El repo es privado. Vas a recibir un email de GitHub (o una notificación en [github.com/JhonatanVeri/investigar-ai/invitations](https://github.com/JhonatanVeri/investigar-ai/invitations)) invitándote como colaboradora. Aceptala antes de seguir.
+El repo es privado. Vas a recibir un email de GitHub (o una notificación en [github.com/JhonatanVeri/investigar-ai/invitations](https://github.com/JhonatanVeri/investigar-ai/invitations)) invitándote a colaborar. Aceptala antes de seguir.
 
 ## 2. Prerrequisitos en tu máquina
 
@@ -44,7 +44,7 @@ python scripts/setup_db.py
 ## 6. Levantar el servidor
 
 ```bash
-uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 # o: ./start.sh (Linux/macOS) · start.bat / start.ps1 (Windows)
 ```
 
@@ -67,7 +67,7 @@ git add archivo1 archivo2
 git commit -m "feat: add export to PDF button in Redactar tab"
 ```
 
-Cuando termines la tarea:
+Cuando termines la tarea, corré las pruebas (`pip install -r requirements-dev.txt` y `python -m pytest`) y subí la rama:
 
 ```bash
 git push -u origin feature/nombre-corto
@@ -85,5 +85,5 @@ git pull
 ## 8. Dónde mirar para entender el código
 
 - [README.md](README.md) — qué hace la app y cómo levantarla.
-- [CLAUDE.md](CLAUDE.md) — arquitectura interna: cómo se conectan frontend/backend, el patrón de proveedores de LLM (Gemini/Groq), los ids de las pestañas, flujo de datos.
+- [CLAUDE.md](CLAUDE.md) — arquitectura interna: convenciones del proyecto y qué hace cada archivo.
 - [SETUP_APIS.md](SETUP_APIS.md) — cómo conseguir y conectar cada API key.

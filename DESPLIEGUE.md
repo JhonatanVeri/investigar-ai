@@ -12,4 +12,4 @@ El dominio `*.onrender.com` se acepta solo. Para un dominio propio, agrégalo a 
 
 ## Copias de seguridad
 `python scripts/respaldo.py` desde un equipo con la `DATABASE_URL` externa de la base, o las
-copias propias del proveedor según tu plan. En tu equipo, `programar_respaldo.ps1` la hace a diario.
+copias propias del proveedor según tu plan. Los scripts `.ps1` copian solo las bases de tu equipo.
