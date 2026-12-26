@@ -4,7 +4,7 @@ Pasos para clonar el proyecto y empezar a trabajar en tu propia computadora.
 
 ## 1. Aceptar la invitación al repo
 
-El repo es privado. Vas a recibir un email de GitHub (o una notificación en [github.com/JhonatanVeri/investigar-ai/invitations](https://github.com/JhonatanVeri/investigar-ai/invitations)) invitándote a colaborar. Aceptala antes de seguir.
+El repo es público, pero para subir ramas hace falta ser colaborador. Vas a recibir un email de GitHub (o una notificación en [github.com/JhonatanVeri/investigar-ai/invitations](https://github.com/JhonatanVeri/investigar-ai/invitations)) invitándote a colaborar. Aceptala antes de seguir.
 
 ## 2. Prerrequisitos en tu máquina
 
