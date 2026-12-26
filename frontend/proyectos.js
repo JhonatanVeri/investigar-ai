@@ -188,6 +188,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status);
       if (proyecto === proyectoActivo) marcados.add(d.id);
+      toast(`${archivo.name} cargado`);
     } catch (e) { toast(`${archivo.name}: ${e.message}`); }
     marcarSubida(null);
     await Promise.all([cargarDocumentos(), cargarProyectos()]); // cada archivo aparece al terminar

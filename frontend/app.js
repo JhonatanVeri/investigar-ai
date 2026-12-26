@@ -1261,6 +1261,10 @@ function toast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = msg;
+  // Si el aviso confirma algo terminado, se dibuja un check junto al texto
+  if (/guardad|copiad|cargad|subid|eliminad/i.test(msg) && !/no se pudo|error/i.test(msg)) {
+    el.insertAdjacentHTML('afterbegin', '<svg class="draw-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12.5l3.2 3.2L17 9" pathLength="1"/></svg>');
+  }
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 2200);
 }
