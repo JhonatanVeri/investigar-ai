@@ -1,8 +1,11 @@
 # Investigar.ai
 
-Asistente de investigación académica pensado para la Universidad de Pamplona.
+Asistente de investigación académica de la Universidad de Pamplona.
 
-> **Proyecto no oficial.** No es un sistema de la Universidad de Pamplona ni cuenta con su aval. El nombre, el escudo y las imágenes de la institución pertenecen a sus titulares.
+Proyecto del **semillero de investigación SIIS** del programa de Ingeniería de Sistemas.
+**Docente director:** Mauricio Rojas.
+
+El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a la institución.
 
 **Stack:** FastAPI · PostgreSQL · Gemini (principal) · Groq (respaldo automático) · HTML, CSS y JavaScript sin paso de compilación
 
