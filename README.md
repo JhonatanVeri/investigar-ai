@@ -32,6 +32,7 @@ El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a 
 | **Detector IA** | Estimación orientativa de texto generado y reescritura (no equivale a Turnitin) |
 | **Usuarios** | Solo administrador: crear, desactivar y restablecer cuentas |
 
+- **Ayuda:** tutorial paso a paso en la primera visita y preguntas frecuentes en el botón "?".
 - Las respuestas aparecen a medida que llegan. Si Gemini falla o tarda más de 45 segundos, responde Groq.
 - **Proyectos:** sus instrucciones se usan en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos; sus archivos, en todas esas salvo Deep Search (en Documentos se marcan a mano).
 - **Documentos:** si no caben completos, se envían las partes más relacionadas por significado (vectores de Gemini; si no está disponible, por palabras). Al pulsar una cita se ve el texto. Los PDF escaneados de hasta 30 páginas se transcriben con Gemini.

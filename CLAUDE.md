@@ -36,5 +36,5 @@ No hay linter. CI: `.github/workflows/pruebas.yml` (pytest, `node --check` y arr
 
 - `index.html`: paneles `tab-<id>`. Los ids (`chat`, `documentos`, `deepsearch`, `agente`, `arxiv`, `hipotesis`, `redactar`, `citas`, `detector`, `proyectos`, `usuarios`, `inicio`) son los mismos de `Session.tab`, `histories{}` y `input-<id>`.
 - `app.js`: estado, `callAI()` (Gemini con respaldo en Groq), prompts en `SP`, instrucciones y archivos del proyecto en `contextoProyecto()`.
-- `shell.js` menú e inicio (envuelve funciones de `app.js`); `proyectos.js` proyectos, documentos, citas pulsables y plantillas; `login.js` sesión y menú de usuario; `admin.js`, `detector.js`, `verificar.js`.
+- `shell.js` menú e inicio (envuelve funciones de `app.js`); `proyectos.js` proyectos, documentos, citas pulsables y plantillas; `login.js` sesión y menú de usuario; `admin.js`, `detector.js`, `verificar.js`; `ayuda.js` tutorial y preguntas frecuentes (si cambia una función de la app, actualizar sus textos).
 - Cada pestaña conserva su propia conversación (`sesionPorPestana`).

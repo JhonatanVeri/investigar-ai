@@ -89,6 +89,7 @@ function pintarUsuario(nombre, rol) {
     cargarProyectos();
     cargarDocumentos();
     pintarUsuario(d.usuario, d.admin ? 'Administrador' : 'Investigador');
+    iniciarAyuda(d.usuario, d.admin);
     if (d.admin) {
       document.getElementById('nav-usuarios').hidden = false;
       document.getElementById('grupo-admin').hidden = false;
