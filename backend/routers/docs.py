@@ -1,6 +1,7 @@
 """Lee PDF/Word/TXT y genera documentos Word con formato APA 7."""
 import io
 import re
+import unicodedata
 import zipfile
 
 from docx import Document
@@ -67,7 +68,10 @@ async def leer_paginas(file: UploadFile) -> list[str]:
             _revisar_docx(datos)
             paginas = [_texto_docx(Document(io.BytesIO(datos)))]
         elif nombre.endswith(".txt"):
-            paginas = [datos.decode("utf-8", errors="replace")]
+            try:
+                paginas = [datos.decode("utf-8-sig")]
+            except UnicodeDecodeError:  # TXT guardado en Windows
+                paginas = [datos.decode("cp1252", errors="replace")]
         else:
             raise HTTPException(415, "Usa un archivo PDF, DOCX o TXT")
     except HTTPException:
@@ -80,9 +84,15 @@ async def leer_paginas(file: UploadFile) -> list[str]:
     return paginas
 
 
+def paginas_vacias(paginas: list[str]) -> list[int]:
+    """Páginas sin texto (normalmente escaneadas) dentro de un PDF que sí tiene texto."""
+    return [n for n, p in enumerate(paginas, 1) if not p.strip()]
+
+
 @router.post("/extract")
 async def extract(file: UploadFile = File(...)):
-    return {"texto": "\n\n".join(await leer_paginas(file)).strip()}
+    paginas = await leer_paginas(file)
+    return {"texto": "\n\n".join(paginas).strip(), "paginas_sin_texto": paginas_vacias(paginas)}
 
 
 class ExportRequest(BaseModel):
@@ -91,7 +101,8 @@ class ExportRequest(BaseModel):
 
 
 def _con_formato(parrafo, texto: str):
-    """Aplica **negrita** y *cursiva* de Markdown."""
+    """Aplica **negrita** y *cursiva* de Markdown; los enlaces quedan con su dirección."""
+    texto = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1 (\2)", texto).replace("`", "")
     for parte in re.split(r"(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)", texto):
         if parte.startswith("**") and parte.endswith("**") and len(parte) > 4:
             parrafo.add_run(parte[2:-2]).bold = True
@@ -107,6 +118,19 @@ def _numerar_paginas(seccion):
     campo = OxmlElement("w:fldSimple")
     campo.set(qn("w:instr"), "PAGE")
     p._p.append(campo)
+
+
+def _agregar_tabla(doc, filas: list[list[str]]):
+    tabla = doc.add_table(rows=len(filas), cols=max(map(len, filas)), style="Table Grid")
+    for i, fila in enumerate(filas):
+        for j, celda in enumerate(fila):
+            parrafo = tabla.cell(i, j).paragraphs[0]
+            parrafo.paragraph_format.line_spacing = 1
+            _con_formato(parrafo, celda)
+
+
+def _orden_alfabetico(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().casefold()
 
 
 def construir(markdown: str, referencias: list[str]) -> bytes:
@@ -128,9 +152,17 @@ def construir(markdown: str, referencias: list[str]) -> bytes:
         f = estilo.paragraph_format
         f.line_spacing, f.space_before, f.space_after = 2, Pt(0), Pt(0)
 
-    for linea in XML_INVALIDO.sub("", markdown).split("\n"):
+    filas: list[list[str]] = []
+    for linea in [*XML_INVALIDO.sub("", markdown).split("\n"), ""]:
         linea = linea.strip()
-        if not linea or re.fullmatch(r"[-_*]{3,}|\|?[\s:|-]+\|?", linea):
+        if len(linea) > 1 and linea.startswith("|") and linea.endswith("|"):
+            if not re.fullmatch(r"[\s:|-]+", linea):  # la fila de guiones no es contenido
+                filas.append([c.strip() for c in linea[1:-1].split("|")])
+            continue
+        if filas:
+            _agregar_tabla(doc, filas)
+            filas = []
+        if not linea or re.fullmatch(r"[-_*]{3,}", linea):
             continue
         if m := re.match(r"(#{1,6})\s+(.*)", linea):
             nivel = min(len(m[1]), 3)
@@ -139,8 +171,12 @@ def construir(markdown: str, referencias: list[str]) -> bytes:
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         elif m := re.match(r"[-*•]\s+(.*)", linea):
             _con_formato(doc.add_paragraph(style="List Bullet"), m[1])
-        elif m := re.match(r"\d+[.)]\s+(.*)", linea):
-            _con_formato(doc.add_paragraph(style="List Number"), m[1])
+        elif m := re.match(r"(\d{1,2})[.)]\s+(.*)", linea):  # "2020. Fue un año" no es una lista
+            # el número se escribe tal cual: cada lista conserva su propia numeración
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.5)
+            p.paragraph_format.first_line_indent = Inches(-0.25)
+            _con_formato(p, f"{m[1]}. {m[2]}")
         else:
             p = doc.add_paragraph()
             p.paragraph_format.first_line_indent = Inches(0.5)
@@ -151,7 +187,7 @@ def construir(markdown: str, referencias: list[str]) -> bytes:
         titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if markdown.strip():
             titulo.paragraph_format.page_break_before = True
-        for ref in sorted(referencias, key=str.casefold):
+        for ref in sorted(referencias, key=_orden_alfabetico):
             p = doc.add_paragraph()
             p.paragraph_format.left_indent = Inches(0.5)
             p.paragraph_format.first_line_indent = Inches(-0.5)

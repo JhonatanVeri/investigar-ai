@@ -198,6 +198,10 @@ function marcarSubida(nombre) {
   }
 }
 
+function avisarPaginasVacias(paginas) {
+  if (paginas?.length) toast(`Atención: ${paginas.length} página(s) sin texto (¿escaneadas?) no se leyeron: ${paginas.slice(0, 8).join(', ')}`);
+}
+
 async function subirDocumentos(event, proyecto = proyectoActivo) {
   const archivos = [...event.target.files];
   event.target.value = '';
@@ -212,6 +216,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status);
       if (proyecto === proyectoActivo && marcados.size < MAX_MARCADOS) marcados.add(d.id);
+      avisarPaginasVacias(d.paginas_sin_texto);
     } catch (e) { toast(`${archivo.name}: ${e.message}`); }
     marcarSubida(null);
     await Promise.all([cargarDocumentos(), cargarProyectos()]); // cada archivo aparece al terminar

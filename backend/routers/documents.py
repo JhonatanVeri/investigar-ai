@@ -14,13 +14,25 @@ from backend.auth import usuario_actual
 from backend.db.database import get_db
 from backend.limite import contar_consulta
 from backend.models import Document, User
-from backend.routers.docs import SinTexto, leer_paginas
+from backend.routers.docs import SinTexto, leer_paginas, paginas_vacias
 from backend.routers.projects import proyecto_propio
 from backend.routers.verify import _palabras
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 MAX_DOCUMENTOS, MAX_TEXTO = 50, 2_000_000
 PRESUPUESTO, TROZO = 24_000, 1_200  # caracteres que se envían al modelo
+
+
+def _nombre_libre(nombre: str, usados: set[str]) -> str:
+    """Dos archivos con el mismo nombre harían que una cita abriera el documento equivocado."""
+    base, punto, extension = nombre.rpartition(".")
+    if not punto:
+        base, extension = nombre, ""
+    nuevo, n = nombre, 1
+    while nuevo in usados:
+        n += 1
+        nuevo = f"{base} ({n}){punto}{extension}"
+    return nuevo
 
 
 def _resumen(d: Document) -> dict:
@@ -78,11 +90,13 @@ async def subir(file: UploadFile = File(...), project_id: int | None = Form(None
         paginas = await _transcribir(file, user, db)
     if sum(len(p) for p in paginas) > MAX_TEXTO:
         raise HTTPException(413, "El documento tiene demasiado texto")
-    documento = Document(user_id=user.id, project_id=project_id, name=(file.filename or "documento")[:200],
+    usados = set(await db.scalars(select(Document.name).where(Document.user_id == user.id)))
+    documento = Document(user_id=user.id, project_id=project_id,
+                         name=_nombre_libre((file.filename or "documento")[-190:], usados),
                          pages=paginas, words=sum(len(p.split()) for p in paginas))
     db.add(documento)
     await db.commit()
-    return _resumen(documento)
+    return {**_resumen(documento), "paginas_sin_texto": paginas_vacias(paginas)}
 
 
 @router.delete("/{document_id}", status_code=204)
