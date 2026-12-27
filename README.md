@@ -33,7 +33,7 @@ El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a 
 | **Usuarios** | Solo administrador: crear, desactivar y restablecer cuentas |
 
 - **Ayuda:** tutorial paso a paso en la primera visita y preguntas frecuentes en el botón "?".
-- Las respuestas aparecen a medida que llegan. Si Gemini falla o tarda más de 45 segundos, responde Groq.
+- Las respuestas aparecen a medida que llegan. Si Gemini falla o tarda más de 45 segundos, responde Groq, salvo con PDF adjunto, Deep Search, Agente y Web Search, que necesitan Gemini.
 - **Proyectos:** sus instrucciones se usan en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos; sus archivos, en todas esas salvo Deep Search (en Documentos se marcan a mano).
 - **Documentos:** si no caben completos, se envían las partes más relacionadas por significado (vectores de Gemini; si no está disponible, por palabras). Al pulsar una cita se ve el texto. Los PDF escaneados de hasta 30 páginas se transcriben con Gemini.
 - **Exportar:** conversaciones, redacciones y citas a Word.
@@ -203,7 +203,7 @@ Todo, salvo `/health` y el inicio de sesión, exige haber entrado.
 ## Seguridad
 
 - El `.env` tiene prioridad sobre las variables del sistema y nunca se sube al repositorio.
-- Cada usuario ve solo sus datos; el administrador no puede leer conversaciones ajenas.
+- Cada usuario ve solo sus datos; la app no le muestra al administrador conversaciones ajenas, aunque puede restablecer contraseñas (y con eso entrar en una cuenta) y accede al servidor y a las copias.
 - Los scripts externos llevan `integrity`: al cambiar de versión hay que recalcularlo.
 - `start-red.bat` permite entrar desde el celular en la misma red, **sin cifrar**: solo en redes de confianza.
 

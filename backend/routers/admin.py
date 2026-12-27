@@ -1,4 +1,4 @@
-"""Gestión de usuarios. No expone conversaciones ni citas de nadie."""
+"""Gestión de usuarios. No muestra conversaciones ni citas (restablecer una clave sí permite entrar en la cuenta)."""
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
