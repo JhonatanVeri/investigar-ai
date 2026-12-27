@@ -80,3 +80,6 @@ async function guardarClave(e) {
     toast('Contraseña cambiada');
   } catch (err) { toast('' + err.message); }
 }
+
+crearUsuario = sinRepetir(crearUsuario);
+guardarClave = sinRepetir(guardarClave);

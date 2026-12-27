@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/unip.css?v=23">
+  <link rel="stylesheet" href="/static/unip.css?v=23.1">
 </head>
 <body>
 
@@ -114,7 +114,7 @@
       <div class="input-area">
         <div class="input-box">
           <div id="pdf-chip-chat"></div>
-          <textarea id="input-chat" placeholder="Escribe tu pregunta de investigación..." rows="1"
+          <textarea id="input-chat" maxlength="200000" placeholder="Escribe tu pregunta de investigación..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'chat')"></textarea>
           <div class="input-toolbar">
             <button class="tool-btn" onclick="triggerPDF('chat')"><i data-i="adjunto"></i> PDF</button>
@@ -186,7 +186,7 @@
       <div class="input-area">
         <div class="input-box">
           <div id="pdf-chip-agente"></div>
-          <textarea id="input-agente" placeholder="Define tu objetivo de investigación..." rows="1"
+          <textarea id="input-agente" maxlength="200000" placeholder="Define tu objetivo de investigación..." rows="1"
             oninput="autoResize(this)"
             onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runAgent()}"></textarea>
           <div class="input-toolbar">
@@ -289,7 +289,7 @@
       </div>
       <div class="input-area">
         <div class="input-box">
-          <textarea id="input-hipotesis" placeholder="Describe tu área u observación..." rows="1"
+          <textarea id="input-hipotesis" maxlength="200000" placeholder="Describe tu área u observación..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'hipotesis')"></textarea>
           <div class="input-toolbar">
             <button class="send-btn" id="btn-hipotesis" onclick="sendMessage('hipotesis')" title="Enviar" aria-label="Enviar"><i data-i="enviar"></i></button>
@@ -320,7 +320,7 @@
       </div>
       <div class="input-area">
         <div class="input-box">
-          <textarea id="input-redactar" placeholder="Sección + descripción del paper..." rows="1"
+          <textarea id="input-redactar" maxlength="200000" placeholder="Sección + descripción del paper..." rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'redactar')"></textarea>
           <div class="input-toolbar">
             <button class="send-btn" id="btn-redactar" onclick="sendMessage('redactar')" title="Enviar" aria-label="Enviar"><i data-i="enviar"></i></button>
@@ -372,7 +372,7 @@
       </div>
       <div class="input-area">
         <div class="input-box">
-          <textarea id="input-documentos" placeholder="¿Qué quieres saber de tus documentos?" rows="1"
+          <textarea id="input-documentos" maxlength="200000" placeholder="¿Qué quieres saber de tus documentos?" rows="1"
             oninput="autoResize(this)" onkeydown="handleKey(event,'documentos')"></textarea>
           <div class="input-toolbar">
             <button class="send-btn" id="btn-documentos" onclick="sendMessage('documentos')"><i data-i="enviar"></i></button>
@@ -506,13 +506,13 @@
 
 <script src="/static/iconos.js?v=1.0"></script>
 <script src="/static/dialogo.js?v=1.0"></script>
-<script src="/static/app.js?v=7.2"></script>
+<script src="/static/app.js?v=8.0"></script>
 <script src="/static/verificar.js?v=2.0"></script>
-<script src="/static/shell.js?v=4.2"></script>
-<script src="/static/admin.js?v=2.2"></script>
-<script src="/static/proyectos.js?v=4.1"></script>
-<script src="/static/ayuda.js?v=1.1"></script>
-<script src="/static/login.js?v=6.2"></script>
-<script src="/static/detector.js?v=3.0"></script>
+<script src="/static/shell.js?v=4.3"></script>
+<script src="/static/admin.js?v=2.3"></script>
+<script src="/static/proyectos.js?v=4.2"></script>
+<script src="/static/ayuda.js?v=1.2"></script>
+<script src="/static/login.js?v=6.3"></script>
+<script src="/static/detector.js?v=3.1"></script>
 </body>
 </html>

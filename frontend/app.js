@@ -29,6 +29,31 @@ const GROQ_MODELS = [
 let groqModelIndex = 0;
 let lastDeepSearchResult = null;
 let arxivCache = {};
+const ocupado = new Set();   // pestañas con una respuesta en curso
+let turnoArxiv = 0, pedidoSesion = 0;
+let errorSesiones = false, errorCitas = false;
+
+// Ignora un segundo clic o envío mientras el primero sigue en curso
+function sinRepetir(fn) {
+  let enCurso = false;
+  return async function (...args) {
+    args[0]?.preventDefault?.();
+    if (enCurso) return;
+    enCurso = true;
+    try { return await fn.apply(this, args); } finally { enCurso = false; }
+  };
+}
+
+// navigator.clipboard no existe en HTTP por la red local: ahí se copia con un cuadro oculto
+async function copiar(texto) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(texto);
+  const area = Object.assign(document.createElement('textarea'), { value: texto });
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if (!ok) { toast('No se pudo copiar'); throw new Error('copia rechazada'); }
+}
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
 async function init() {
@@ -132,19 +157,26 @@ function saveKeys() {
 // ── SESSIONS (REST API) ───────────────────────────────────────────────────────
 async function loadSessions() {
   try {
-    const r = await fetch(conProyecto('/api/sessions'), { signal: AbortSignal.timeout(3000) });
-    if (r.ok) sessions = await r.json();
-  } catch { sessions = []; }
+    const r = await fetch(conProyecto('/api/sessions'), { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(r.status);
+    sessions = await r.json();
+    errorSesiones = false;
+  } catch { sessions = []; errorSesiones = true; }
   renderSessions();
 }
 
 async function loadCitations() {
   try {
-    const r = await fetch(conProyecto('/api/citations'), { signal: AbortSignal.timeout(3000) });
-    if (r.ok) savedCitations = await r.json();
-  } catch { savedCitations = []; }
+    const r = await fetch(conProyecto('/api/citations'), { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(r.status);
+    savedCitations = await r.json();
+    errorCitas = false;
+  } catch { savedCitations = []; errorCitas = true; }
   renderCitations();
 }
+
+const avisoCarga = (que, accion) =>
+  `<div class="sidebar-empty">No se pudieron cargar ${que}.<br><button type="button" class="arxiv-btn" onclick="${accion}()">Reintentar</button></div>`;
 
 async function apiCreateSession(tab, title) {
   const r = await fetch('/api/sessions/', {
@@ -158,59 +190,23 @@ async function apiCreateSession(tab, title) {
 
 async function apiAddMessage(sessionId, role, content) {
   try {
-    await fetch(`/api/sessions/${sessionId}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, content, provider: activeProvider })
-    });
+    await pedir(`/api/sessions/${sessionId}/messages`, 'POST', { role, content, provider: activeProvider });
   } catch (e) {
-    console.warn('apiAddMessage failed:', e.message);
+    toast('Este mensaje no se guardó en el historial');
   }
 }
 
-async function apiUpdateSession(sessionId, title) {
-  try {
-    const r = await fetch(`/api/sessions/${sessionId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title })
-    });
-    if (r.ok) {
-      const s = sessions.find(x => x.id === sessionId);
-      if (s) s.title = title;
-    }
-  } catch (e) {
-    console.warn('apiUpdateSession failed:', e.message);
-  }
-}
-
-async function apiDeleteSession(sessionId) {
-  try { await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' }); } catch {}
-}
-
-async function apiSaveCitation(data) {
-  try {
-    const r = await fetch('/api/citations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...data, project_id: proyectoActivo })
-    });
-    if (r.ok) return await r.json();
-  } catch {}
-  return { ...data, id: Date.now() };
-}
-
-async function apiDeleteCitation(id) {
-  try { await fetch(`/api/citations/${id}`, { method: 'DELETE' }); } catch {}
-}
-
-async function apiClearCitations() {
-  try { await fetch(conProyecto('/api/citations'), { method: 'DELETE' }); } catch {}
-}
+// Las demás lanzan el error: quien llama solo actualiza la pantalla si el servidor confirmó
+const apiUpdateSession = (id, title) => pedir(`/api/sessions/${id}`, 'PATCH', { title });
+const apiDeleteSession = id => pedir(`/api/sessions/${id}`, 'DELETE');
+const apiSaveCitation = data => pedir('/api/citations', 'POST', { ...data, project_id: proyectoActivo });
+const apiDeleteCitation = id => pedir(`/api/citations/${id}`, 'DELETE');
+const apiClearCitations = () => pedir(conProyecto('/api/citations'), 'DELETE');
 
 function newSession() {
   currentSessionId = null;
   histories[currentTab] = [];
+  removePDF(currentTab);
   const titleEl = document.getElementById('chat-session-title');
   if (titleEl) titleEl.textContent = 'Nueva conversación';
   clearMsgsDOM(currentTab);
@@ -222,6 +218,10 @@ function renderSessions() {
   const container = document.getElementById('sidebar-sessions');
   if (!container) return;
   const tabSessions = sessions.filter(s => (s.tab || 'chat') === currentTab);
+  if (errorSesiones) {
+    container.innerHTML = avisoCarga('las conversaciones', 'loadSessions');
+    return;
+  }
   if (!tabSessions.length) {
     container.innerHTML = '<div class="sidebar-empty">No hay sesiones.<br>Empieza una conversación.</div>';
     return;
@@ -250,43 +250,49 @@ async function restoreSession(id) {
   if (!s) return;
   const tab = s.tab || 'chat';
   switchTab(tab);
-  currentSessionId = id;
+  const pedido = ++pedidoSesion;
+  const antes = histories[tab];
+  let msgs;
   try {
     const r = await fetch(`/api/sessions/${id}/messages`);
-    if (r.ok) {
-      const msgs = await r.json();
-      histories[tab] = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
-      clearMsgsDOM(tab);
-      if (msgs.length > 0) {
-        hideEmptyState(tab);
-      } else {
-        showEmptyState(tab);
-      }
-      msgs.forEach(m => {
-        if (m.role !== 'system') {
-          appendMsg(tab, m.role === 'user' ? 'user' : 'ai', m.content, true);
-        }
-      });
-    }
-  } catch (e) {
-    console.warn('restoreSession failed:', e.message);
+    if (!r.ok) throw new Error(r.status);
+    msgs = await r.json();
+  } catch {
+    // la conversación que estaba abierta queda como estaba
+    if (pedido === pedidoSesion) toast('No se pudo abrir la conversación');
+    return false;
   }
+  // entretanto se abrió otra conversación, una nueva o se limpió esta
+  if (pedido !== pedidoSesion || histories[tab] !== antes) return false;
+
+  if (tab === currentTab) currentSessionId = id;
+  else sesionPorPestana[tab] = id;
+  histories[tab] = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
+  removePDF(tab);
+  clearMsgsDOM(tab);
+  if (msgs.length) hideEmptyState(tab);
+  else showEmptyState(tab);
+  msgs.forEach(m => {
+    if (m.role !== 'system') appendMsg(tab, m.role === 'user' ? 'user' : 'ai', m.content, true);
+  });
   if (tab === 'chat') {
     const titleEl = document.getElementById('chat-session-title');
     if (titleEl) titleEl.textContent = s.title || 'Sesión';
   }
   renderSessions();
   toast('Sesión restaurada');
+  return true;
 }
 
 async function deleteSession(e, id) {
   e.stopPropagation();
-  await apiDeleteSession(id);
+  try { await apiDeleteSession(id); } catch (err) { return toast('No se pudo eliminar: ' + err.message); }
   sessions = sessions.filter(s => s.id !== id);
   for (const t in sesionPorPestana) if (sesionPorPestana[t] === id) delete sesionPorPestana[t];
   if (currentSessionId === id) {
     currentSessionId = null;
     histories[currentTab] = [];
+    removePDF(currentTab);
     clearMsgsDOM(currentTab);
     showEmptyState(currentTab);
   }
@@ -296,31 +302,38 @@ async function deleteSession(e, id) {
 
 async function updateSessionTitle() {
   const titleEl = document.getElementById('chat-session-title');
-  if (!titleEl) return;
-  const title = titleEl.textContent.trim() || 'Nueva conversación';
-  if (currentSessionId) await apiUpdateSession(currentSessionId, title);
-  const s = sessions.find(x => x.id === currentSessionId);
+  if (!titleEl || !currentSessionId) return; // sin conversación todavía no hay qué renombrar
+  const id = currentSessionId;
+  const title = titleEl.textContent.trim().slice(0, 256) || 'Nueva conversación';
+  try { await apiUpdateSession(id, title); } catch { return toast('No se pudo cambiar el título'); }
+  const s = sessions.find(x => x.id === id);
   if (s) { s.title = title; renderSessions(); }
 }
 
+// Devuelve el id de la conversación. Todo lo que se lee de la pantalla se toma antes de esperar:
+// mientras se crea, la persona puede cambiar de pestaña o empezar otra conversación.
 async function saveCurrentSession(tab, userMsg) {
+  if (currentSessionId) return currentSessionId;
   const title = userMsg.substring(0, 48) + (userMsg.length > 48 ? '...' : '');
-  if (!currentSessionId) {
-    try {
-      currentSessionId = await apiCreateSession(tab, title);
-      const newSess = { id: currentSessionId, tab, title, updated_at: new Date().toISOString(), messages: [] };
-      sessions.unshift(newSess);
-      if (tab === 'chat') {
-        const titleEl = document.getElementById('chat-session-title');
-        if (titleEl) titleEl.textContent = title;
-      }
-      renderSessions();
-    } catch (e) {
-      toast('No se pudo guardar la sesión en base de datos');
-      return false;
+  const historia = histories[tab];
+  let id;
+  try {
+    id = await apiCreateSession(tab, title);
+  } catch (e) {
+    toast('No se pudo guardar la sesión en base de datos');
+    return null;
+  }
+  sessions.unshift({ id, tab, title, project_id: proyectoActivo, updated_at: new Date().toISOString() });
+  if (histories[tab] === historia) {
+    if (tab === currentTab) currentSessionId = id;
+    else sesionPorPestana[tab] = id;
+    if (tab === 'chat') {
+      const titleEl = document.getElementById('chat-session-title');
+      if (titleEl) titleEl.textContent = title;
     }
   }
-  return true;
+  renderSessions();
+  return id;
 }
 
 // ── AI API ────────────────────────────────────────────────────────────────────
@@ -337,7 +350,6 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
     try {
       return await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText);
     } catch (err) {
-      if (err.estado === 401) mostrarLogin(false);
       if (err.propio) throw err;
       throw new Error(`No se pudo ${soloGemini} con Gemini (${err.message}). No se usó Groq porque no puede hacerlo; intenta de nuevo.`);
     }
@@ -351,7 +363,6 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
     } catch (err) {
       console.warn('Gemini no disponible:', err.message);
       // sesión vencida, límite diario o petición rechazada por la app: Groq no lo arregla
-      if (err.estado === 401) mostrarLogin(false);
       if (err.propio || !groqKey) throw err;
       toast('Gemini no respondió: responde Groq');
     }
@@ -362,12 +373,7 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
   }
   activeProvider = 'groq';
   updateBadge();
-  try {
-    return await _callGroq(systemPrompt, messages, onText);
-  } catch (err) {
-    if (err.estado === 401) mostrarLogin(false);
-    throw err;
-  }
+  return _callGroq(systemPrompt, messages, onText);
 }
 
 // propio: el error lo dio esta app (campo detail), no el proveedor
@@ -377,6 +383,14 @@ function errorIA(r, d) {
   e.estado = r.status;
   e.propio = propio;
   return e;
+}
+
+// Añade los avisos a la respuesta; cortado = el modelo no llegó al final
+function cerrarRespuesta(text, sources, fin, buscaba) {
+  const cortado = Boolean(fin) && !/^stop$/i.test(fin);
+  if (cortado) text += `\n\n> Aviso: respuesta incompleta (${/max|length/i.test(fin) ? 'alcanzó el límite de longitud' : fin}). Pide que continúe.`;
+  if (buscaba && !sources.length) text += AVISO_SIN_FUENTES;
+  return { text, sources, cortado };
 }
 
 const AVISO_SIN_FUENTES = '\n\n> Aviso: esta respuesta llegó sin fuentes web. Verifica los datos y las referencias antes de usarlos.';
@@ -426,7 +440,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   const body = {
     system_instruction: { parts: [{ text: systemPrompt }] },
     contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 4096 }
+    generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
   };
   if (useSearch) body.tools = [{ google_search: {} }];
 
@@ -436,16 +450,16 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   );
 
   if (onText && r.ok) {
-    let text = '', sources = [];
+    let text = '', sources = [], fin = '';
     await leerEventos(r, ev => {
       const c = ev.candidates?.[0];
+      fin = c?.finishReason || fin;
       text += textoGemini(c);
       sources = sources.concat(fuentesGemini(c));
       if (text) onText(text);
     });
     if (!text) throw new Error('El modelo no devolvió texto');
-    if (useSearch && !sources.length) text += AVISO_SIN_FUENTES;
-    return { text, sources };
+    return cerrarRespuesta(text, sources, fin, useSearch);
   }
 
   let d = {};
@@ -471,8 +485,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
     .filter(c => /^https?:\/\//i.test(c.web?.uri || ''))
     .map(c => ({ uri: c.web.uri, title: c.web.title || c.web.uri }));
 
-  if (useSearch && !sources.length) text += AVISO_SIN_FUENTES;
-  return { text, sources };
+  return cerrarRespuesta(text, sources, candidate?.finishReason, useSearch);
 }
 
 async function _callGroq(systemPrompt, messages, onText) {
@@ -495,19 +508,20 @@ async function _callGroq(systemPrompt, messages, onText) {
         })
       });
       if (onText && r.ok) {
-        let text = '';
+        let text = '', fin = '';
         await leerEventos(r, ev => {
+          fin = ev.choices?.[0]?.finish_reason || fin;
           text += ev.choices?.[0]?.delta?.content || '';
           if (text) onText(text);
         });
         if (!text) throw new Error('El modelo no devolvió texto');
         groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
-        return { text, sources: [] };
+        return cerrarRespuesta(text, [], fin, false);
       }
       const d = await r.json();
       if (d.error || !r.ok) throw errorIA(r, d);
       groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
-      return { text: d.choices?.[0]?.message?.content || '', sources: [] };
+      return cerrarRespuesta(d.choices?.[0]?.message?.content || '', [], d.choices?.[0]?.finish_reason, false);
     } catch (err) {
       if (err.propio) throw err; // probar otro modelo no cambia un límite o una sesión vencida
       lastErr = err;
@@ -561,34 +575,37 @@ async function sendMessage(tab) {
   if (!input) return;
   const text = input.value.trim();
   if (!text && !pdfData[tab]) return;
+  if (ocupado.has(tab)) return toast('Espera a que termine la respuesta');
   if (tab === 'documentos' && !marcados.size) return toast('Marca al menos un documento');
 
   const btn = document.getElementById('btn-' + tab);
+  ocupado.add(tab);
   if (btn) btn.disabled = true;
   input.value = '';
   autoResize(input);
   hideEmptyState(tab);
 
-  const userText = text || `[PDF adjunto: ${pdfData[tab]?.name}]`;
-  appendMsg(tab, 'user', userText);
-
-  const saved = await saveCurrentSession(tab, userText);
-  if (!saved) {
-    if (btn) btn.disabled = false;
-    return;
-  }
-
-  const sesion = currentSessionId;
-  if (!histories[tab]) histories[tab] = [];
-  histories[tab].push({ role: 'user', content: text || 'Por favor analiza el documento PDF adjunto.' });
-  await apiAddMessage(sesion, 'user', userText);
-
-  const pdf = pdfData[tab];
-  removePDF(tab);
-  showTyping(tab);
-  const vivo = respuestaEnVivo(tab, 'ai');
+  const pdf = pdfData[tab]; // sigue adjunto mientras no se quite o cambie la conversación
+  const userText = text || `[PDF adjunto: ${pdf.name}]`;
+  const historia = histories[tab] ||= [];
+  const vigente = () => histories[tab] === historia;
+  const burbuja = appendMsg(tab, 'user', userText);
+  let vivo, turno;
 
   try {
+    const sesion = await saveCurrentSession(tab, userText);
+    if (!sesion) {
+      burbuja?.remove();
+      devolverTexto(input, text);
+      if (vigente() && !historia.length) showEmptyState(tab);
+      return;
+    }
+    turno = { role: 'user', content: text || 'Por favor analiza el documento PDF adjunto.' };
+    historia.push(turno);
+    await apiAddMessage(sesion, 'user', userText);
+
+    if (vigente()) showTyping(tab);
+    vivo = respuestaEnVivo(tab, 'ai', vigente);
     let sys = tab === 'chat'
       ? (SP.chat[document.getElementById('mode-chat')?.value] || SP.chat.general)
       : SP[tab];
@@ -599,23 +616,38 @@ async function sendMessage(tab) {
     }
     sys += await contextoProyecto(sesion, text, tab !== 'documentos');
     const useSearch = webSearchEnabled[tab] || false;
-    const result = await callAI(sys, histories[tab], pdf?.base64, useSearch, vivo.escribir);
-    removeTyping(tab);
+    const result = await callAI(sys, historia, pdf?.base64, useSearch, vivo.escribir);
 
-    histories[tab].push({ role: 'assistant', content: result.text });
-    await apiAddMessage(sesion, 'assistant', result.text);
-
-    const msgDiv = vivo.terminar(result.text);
-    if (result.sources?.length) addSources(msgDiv, result.sources);
+    historia.push({ role: 'assistant', content: result.text });
+    await apiAddMessage(sesion, 'assistant', result.text); // en su conversación, se esté viendo o no
+    if (vigente()) {
+      removeTyping(tab);
+      const msgDiv = vivo.terminar(result.text);
+      if (result.sources?.length) addSources(msgDiv, result.sources);
+    } else {
+      toast('La respuesta anterior quedó guardada en su conversación');
+    }
   } catch (e) {
-    removeTyping(tab);
-    vivo.descartar();
-    if (pdf) adjuntarPDF(tab, pdf);
-    appendMsg(tab, 'ai', `**Error al consultar IA:** ${e.message}`, true);
+    vivo?.descartar();
+    if (historia.at(-1) === turno) historia.pop(); // sin respuesta no se reenvía en el siguiente turno
+    if (vigente()) {
+      removeTyping(tab);
+      devolverTexto(input, text);
+      appendMsg(tab, 'ai', `**Error al consultar IA:** ${e.message}`, true);
+    } else {
+      toast('La pregunta anterior falló: ' + e.message);
+    }
+  } finally {
+    ocupado.delete(tab);
+    if (btn) btn.disabled = false;
   }
-
-  if (btn) btn.disabled = false;
   input.focus();
+}
+
+function devolverTexto(input, texto) {
+  if (input.value) return; // ya está escribiendo otra cosa
+  input.value = texto;
+  autoResize(input);
 }
 
 async function runAgent() {
@@ -623,60 +655,71 @@ async function runAgent() {
   if (!input) return;
   const objective = input.value.trim();
   if (!objective) return;
+  if (ocupado.has('agente')) return toast('Espera a que termine la investigación');
 
   const btn = document.getElementById('btn-agente');
+  ocupado.add('agente');
   if (btn) btn.disabled = true;
   input.value = '';
   autoResize(input);
   hideEmptyState('agente');
 
-  appendMsg('agente', 'user', objective);
-  const saved = await saveCurrentSession('agente', objective);
-  if (!saved) {
-    if (btn) btn.disabled = false;
-    return;
-  }
-
-  const sesion = currentSessionId;
-  if (!histories.agente) histories.agente = [];
-  histories.agente.push({ role: 'user', content: `OBJETIVO DE INVESTIGACIÓN: ${objective}` });
-  await apiAddMessage(sesion, 'user', objective);
-
-  const steps = [
-    'Consultando fuentes de información...',
-    'Analizando delimitación del objetivo...',
-    'Explorando estado del arte y papers...',
-    'Detectando vacíos y áreas de oportunidad...',
-    'Formulando hipótesis comprobables...',
-    'Redactando reporte de investigación...'
-  ];
-  const stepEls = steps.map(s => addAgentStep(s));
-  const vivo = respuestaEnVivo('agente', 'agent');
-  const pdf = pdfData['agente'];
-  removePDF('agente');
+  const historia = histories.agente ||= [];
+  const vigente = () => histories.agente === historia;
+  const burbuja = appendMsg('agente', 'user', objective);
+  let vivo, turno, stepEls = [];
 
   try {
+    const sesion = await saveCurrentSession('agente', objective);
+    if (!sesion) {
+      burbuja?.remove();
+      devolverTexto(input, objective);
+      if (vigente() && !historia.length) showEmptyState('agente');
+      return;
+    }
+    turno = { role: 'user', content: `OBJETIVO DE INVESTIGACIÓN: ${objective}` };
+    historia.push(turno);
+    await apiAddMessage(sesion, 'user', objective);
+
+    const steps = [
+      'Consultando fuentes de información...',
+      'Analizando delimitación del objetivo...',
+      'Explorando estado del arte y papers...',
+      'Detectando vacíos y áreas de oportunidad...',
+      'Formulando hipótesis comprobables...',
+      'Redactando reporte de investigación...'
+    ];
+    if (vigente()) stepEls = steps.map(s => addAgentStep(s));
+    vivo = respuestaEnVivo('agente', 'agent', vigente);
     const sys = SP.agente + await contextoProyecto(sesion, objective);
-    const result = await callAI(sys, histories.agente, pdf?.base64, true, vivo.escribir);
+    const result = await callAI(sys, historia, pdfData.agente?.base64, true, vivo.escribir);
 
-    histories.agente.push({ role: 'assistant', content: result.text });
+    historia.push({ role: 'assistant', content: result.text });
     await apiAddMessage(sesion, 'assistant', result.text);
-
-    stepEls.forEach(el => {
-      el.className = 'agent-step done';
-      el.innerHTML = icono('check') + ' ' + escapeHtml(el.dataset.text || '');
-    });
-
-    const msgDiv = vivo.terminar(result.text);
-    if (result.sources?.length) addSources(msgDiv, result.sources);
+    if (vigente()) {
+      stepEls.forEach(el => {
+        el.className = 'agent-step done';
+        el.innerHTML = icono('check') + ' ' + escapeHtml(el.dataset.text || '');
+      });
+      const msgDiv = vivo.terminar(result.text);
+      if (result.sources?.length) addSources(msgDiv, result.sources);
+    } else {
+      toast('El reporte anterior quedó guardado en su conversación');
+    }
   } catch (e) {
-    stepEls.forEach(el => { el.className = 'agent-step error'; });
-    vivo.descartar();
-    if (pdf) adjuntarPDF('agente', pdf);
-    appendMsg('agente', 'ai', `**Error en el agente:** ${e.message}`, true);
+    vivo?.descartar();
+    if (historia.at(-1) === turno) historia.pop();
+    if (vigente()) {
+      stepEls.forEach(el => { el.className = 'agent-step error'; });
+      devolverTexto(input, objective);
+      appendMsg('agente', 'ai', `**Error en el agente:** ${e.message}`, true);
+    } else {
+      toast('La investigación anterior falló: ' + e.message);
+    }
+  } finally {
+    ocupado.delete('agente');
+    if (btn) btn.disabled = false;
   }
-
-  if (btn) btn.disabled = false;
   input.focus();
 }
 
@@ -690,7 +733,7 @@ function setGeminiMode(btn, mode) {
 async function runGeminiSearch() {
   const queryInput = document.getElementById('gemini-query');
   const query = queryInput ? queryInput.value.trim() : '';
-  if (!query) return;
+  if (!query || ocupado.has('deepsearch')) return;
 
   if (!geminiKey && !groqKey) {
     openModal('config');
@@ -699,6 +742,7 @@ async function runGeminiSearch() {
 
   const results = document.getElementById('deepsearch-results');
   const btn = document.getElementById('btn-gemini-search');
+  ocupado.add('deepsearch');
   if (btn) btn.disabled = true;
 
   results.innerHTML = esqueleto(1, 'Consultando información actualizada...');
@@ -735,6 +779,7 @@ async function runGeminiSearch() {
     results.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('alerta')}</div><div class="empty-title">Error en la búsqueda</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
   }
 
+  ocupado.delete('deepsearch');
   if (btn) btn.disabled = false;
 }
 
@@ -751,7 +796,7 @@ function sendLastDeepSearchToChat() {
 
 function copyLastDeepSearch() {
   if (!lastDeepSearchResult) return;
-  navigator.clipboard.writeText(lastDeepSearchResult.text).then(() => toast('¡Copiado!'));
+  copiar(lastDeepSearchResult.text).then(() => toast('¡Copiado!'));
 }
 
 // ── ARXIV ─────────────────────────────────────────────────────────────────────
@@ -766,6 +811,7 @@ async function searchArxiv() {
   const query = queryInput ? queryInput.value.trim() : '';
   if (!query) return;
 
+  const turno = ++turnoArxiv; // una respuesta vieja no pisa a la nueva
   const container = document.getElementById('arxiv-results');
   container.innerHTML = esqueleto(3, 'Buscando en ArXiv...');
 
@@ -774,6 +820,7 @@ async function searchArxiv() {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Error ${r.status}`);
 
     const xmlText = await r.text();
+    if (turno !== turnoArxiv) return;
     const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
     const entries = xml.querySelectorAll('entry');
 
@@ -821,6 +868,7 @@ async function searchArxiv() {
 
     container.innerHTML = cardsHtml;
   } catch (e) {
+    if (turno !== turnoArxiv) return;
     container.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('alerta')}</div><div class="empty-sub">${escapeHtml(e.message)}</div></div>`;
   }
 }
@@ -889,7 +937,7 @@ function showCiteFormat(fmt, btn) {
 function copyCiteModal() {
   const el = document.getElementById(`cite-box-${currentCiteFormat}`);
   if (el) {
-    navigator.clipboard.writeText(el.textContent).then(() => toast('¡Copiado!'));
+    copiar(el.textContent).then(() => toast('¡Copiado!'));
   }
 }
 
@@ -901,16 +949,22 @@ async function saveCitation() {
     ieee: currentCiteData._ieee,
     arxiv_id: currentCiteData.arxivId || null
   };
-  const saved = await apiSaveCitation(data);
+  let saved;
+  try { saved = await apiSaveCitation(data); } catch (e) { return toast('No se guardó la cita: ' + e.message); }
   savedCitations.unshift(saved);
   renderCitations();
   closeModal('cite');
   toast('Cita guardada');
 }
+saveCitation = sinRepetir(saveCitation);
 
 function renderCitations() {
   const list = document.getElementById('citations-list');
   if (!list) return;
+  if (errorCitas) {
+    list.innerHTML = avisoCarga('las citas', 'loadCitations');
+    return;
+  }
   if (!savedCitations.length) {
     list.innerHTML = `<div class="empty-state"><div class="empty-icon">${icono('adjunto')}</div><div class="empty-title">Sin citas guardadas</div><div class="empty-sub">Busca en ArXiv y haz clic en "Citar", o genera una manualmente arriba.</div></div>`;
     return;
@@ -933,11 +987,11 @@ function renderCitations() {
 function copyCitationById(id, fmt) {
   const c = savedCitations.find(x => x.id === id);
   if (!c || !c[fmt]) return;
-  navigator.clipboard.writeText(c[fmt]).then(() => toast(`${fmt.toUpperCase()} copiado`));
+  copiar(c[fmt]).then(() => toast(`${fmt.toUpperCase()} copiado`));
 }
 
 async function deleteCitationById(id) {
-  await apiDeleteCitation(id);
+  try { await apiDeleteCitation(id); } catch (e) { return toast('No se pudo eliminar: ' + e.message); }
   savedCitations = savedCitations.filter(c => c.id !== id);
   renderCitations();
   toast('Cita eliminada');
@@ -948,7 +1002,7 @@ function copyAllCitations(fmt) {
     toast('No hay citas guardadas');
     return;
   }
-  navigator.clipboard.writeText(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`Citas ${fmt.toUpperCase()} copiadas`));
+  copiar(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`Citas ${fmt.toUpperCase()} copiadas`));
 }
 
 function exportCitationsTXT() {
@@ -962,7 +1016,7 @@ function exportCitationsTXT() {
 async function clearCitationsAll() {
   if (!savedCitations.length) return;
   if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar todas las citas guardadas?', aceptar: 'Eliminar' })) return;
-  await apiClearCitations();
+  try { await apiClearCitations(); } catch (e) { return toast('No se pudo eliminar: ' + e.message); }
   savedCitations = [];
   renderCitations();
   toast('Todas las citas eliminadas');
@@ -993,6 +1047,7 @@ async function generateManualCitation() {
   } catch (e) { toast('Error: ' + e.message); }
   input.disabled = false;
 }
+generateManualCitation = sinRepetir(generateManualCitation);
 
 // ── UI HELPERS ────────────────────────────────────────────────────────────────
 // Silueta de carga con la forma de una tarjeta
@@ -1034,10 +1089,11 @@ function appendMsg(tab, role, textContent, isMarkdown = false) {
 }
 
 // Burbuja que se llena mientras llega la respuesta
-function respuestaEnVivo(tab, role) {
+function respuestaEnVivo(tab, role, vigente = () => true) {
   let div = null, pendiente = null, cuadro = 0;
   const pintar = () => {
     cuadro = 0;
+    if (!vigente()) return;
     const caja = document.getElementById('msgs-' + tab);
     if (!div) {
       removeTyping(tab);
@@ -1110,7 +1166,7 @@ function removeTyping(tab) {
 function copyBubble(btn) {
   const bubble = btn.closest('.msg-content')?.querySelector('.msg-bubble');
   if (!bubble) return;
-  navigator.clipboard.writeText(bubble.innerText).then(() => {
+  copiar(bubble.innerText).then(() => {
     btn.innerHTML = icono('check');
     setTimeout(() => { btn.innerHTML = icono('copiar') + ' Copiar'; }, 1500);
   }).catch(() => toast('No se pudo copiar'));
@@ -1138,6 +1194,7 @@ function clearMsgsDOM(tab) {
 
 function clearMsgs(tab) {
   delete sesionPorPestana[tab];
+  removePDF(tab);
   if (tab === currentTab) currentSessionId = null;
   clearMsgsDOM(tab);
   histories[tab] = [];
@@ -1223,11 +1280,10 @@ function quickRunAgent(text) {
 }
 
 function exportDeepSearch() {
-  const card = document.querySelector('#deepsearch-results .arxiv-card');
-  if (!card) { toast('Sin resultados para exportar'); return; }
-  const clone = card.cloneNode(true);
-  clone.querySelector('.arxiv-card-actions')?.remove();
-  downloadFile(`investigar_deepsearch_${Date.now()}.txt`, clone.innerText);
+  const r = lastDeepSearchResult;
+  if (!r || !document.querySelector('#deepsearch-results .arxiv-card')) return toast('Sin resultados para exportar');
+  const fuentes = r.sources.length ? `\n\n## Fuentes\n\n${r.sources.map(s => `- ${s.title}: ${s.uri}`).join('\n')}` : '';
+  downloadFile(`investigar_deepsearch_${Date.now()}.md`, `# ${r.query}\n\n${r.text}${fuentes}\n`);
 }
 
 function exportTXT(tab) {
@@ -1257,7 +1313,7 @@ function copyAll(tab) {
     toast('No hay mensajes para copiar');
     return;
   }
-  navigator.clipboard.writeText(lines.join('\n\n')).then(() => toast('Copiado al portapapeles'));
+  copiar(lines.join('\n\n')).then(() => toast('Copiado al portapapeles'));
 }
 
 function downloadFile(name, content) {
@@ -1294,5 +1350,6 @@ function toast(msg) {
   if (!el) return;
   el.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2200);
+  clearTimeout(toast.reloj);
+  toast.reloj = setTimeout(() => el.classList.remove('show'), Math.max(2200, msg.length * 60));
 }
