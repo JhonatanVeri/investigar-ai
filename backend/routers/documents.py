@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend import ia
 from backend.auth import usuario_actual
 from backend.db.database import get_db
-from backend.limite import contar_consulta
+from backend.limite import contar_consulta, limitar
 from backend.models import Document, User
 from backend.routers.docs import SinTexto, leer_paginas, paginas_vacias
 from backend.routers.projects import proyecto_propio
@@ -175,7 +175,7 @@ class Consulta(BaseModel):
     pregunta: str = Field(max_length=4000)
 
 
-@router.post("/context")
+@router.post("/context", dependencies=[Depends(limitar("contexto", 30))])
 async def contexto(data: Consulta, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
     q = select(Document).where(Document.user_id == user.id).order_by(Document.id)
     if data.project_id is not None:

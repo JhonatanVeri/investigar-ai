@@ -72,3 +72,9 @@ def test_adoptar_el_historial_conserva_las_fechas(cliente):
     c.portal.call(sembrar)
     assert c.post("/api/auth/registro", json={"usuario": "ana", "clave": "clave-de-prueba-1"}).status_code == 200
     assert c.portal.call(fecha) == antes
+
+
+def test_una_direccion_no_puede_probar_muchos_usuarios(admin, cliente):
+    c = cliente("10.9.9.9")
+    codigos = [c.post("/api/auth/login", json={"usuario": f"u{i}xx", "clave": "mala-clave-1"}).status_code for i in range(21)]
+    assert codigos[:20] == [401] * 20 and codigos[20] == 429

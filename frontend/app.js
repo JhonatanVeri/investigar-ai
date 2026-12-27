@@ -336,10 +336,20 @@ async function saveCurrentSession(tab, userMsg) {
   return id;
 }
 
+// Las conversaciones largas se envían desde lo más reciente, para no superar los límites del modelo
+function recortar(historia, maximo = 60000) {
+  let total = 0, desde = historia.length;
+  while (desde > 0 && (total += historia[desde - 1].content.length) <= maximo) desde--;
+  desde = Math.min(desde, historia.length - 1);
+  while (desde < historia.length - 1 && historia[desde].role === 'assistant') desde++;
+  return historia.slice(desde);
+}
+
 // ── AI API ────────────────────────────────────────────────────────────────────
 // Con onText la respuesta llega por partes: recibe el texto acumulado
 async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null) {
   systemPrompt += '\n\nNo uses emojis.';
+  messages = recortar(messages);
   // Solo Gemini puede leer PDF y buscar en la web: sin él se avisa, nunca se responde "como si"
   const soloGemini = pdfBase64 ? 'leer el PDF adjunto' : useSearch ? 'buscar en la web' : '';
   if (soloGemini) {
@@ -1074,10 +1084,22 @@ function esqueleto(tarjetas = 1, mensaje = 'Cargando...') {
   return `<div class="esqueletos" role="status" aria-label="${mensaje}"><span class="esq-texto">${mensaje}</span>${tarjeta.repeat(tarjetas)}</div>`;
 }
 
+// La respuesta de la IA puede venir influida por un documento o una web: sin estilos, formularios
+// ni ids que suplanten partes de la aplicación
+const LIMPIEZA = {
+  FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'iframe'],
+  FORBID_ATTR: ['id', 'name', 'style', 'class']
+};
+if (typeof DOMPurify !== 'undefined') {
+  DOMPurify.addHook('afterSanitizeAttributes', nodo => {
+    if (nodo.tagName === 'A') { nodo.setAttribute('target', '_blank'); nodo.setAttribute('rel', 'noopener noreferrer'); }
+  });
+}
+
 function renderMarkdown(text) {
   if (!text) return '';
   if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-    if (typeof DOMPurify !== 'undefined') return enlazarFuentes(DOMPurify.sanitize(marked.parse(text)));
+    if (typeof DOMPurify !== 'undefined') return enlazarFuentes(DOMPurify.sanitize(marked.parse(text), LIMPIEZA));
   }
   return escapeHtml(text).replace(/\n/g, '<br>');
 }

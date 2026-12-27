@@ -2,13 +2,15 @@
 import re
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+
+from backend.limite import limitar
 
 router = APIRouter(prefix="/api/arxiv", tags=["arxiv"])
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(limitar("arxiv", 20))])
 async def buscar(q: str = Query(min_length=1, max_length=300),
                  cat: str = Query("all", pattern=r"^[A-Za-z.\-]{1,20}$")):
     # sin el AND arXiv une las palabras con OR y devuelve cientos de miles de resultados

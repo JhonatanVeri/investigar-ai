@@ -37,6 +37,7 @@ asyncio.run(_crear_base())
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from backend import limite  # noqa: E402
 from backend.db.database import Base, engine  # noqa: E402
 from backend.routers import auth as auth_router  # noqa: E402
 from main import app  # noqa: E402
@@ -62,6 +63,7 @@ def cliente(servidor):
 
     servidor.portal.call(vaciar)
     auth_router._fallos.clear()
+    limite._ventanas.clear()
 
     def nuevo(ip="127.0.0.1"):
         c = TestClient(app, client=(ip, 5000), base_url="http://localhost")

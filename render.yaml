@@ -16,6 +16,8 @@ services:
         value: production
       - key: COOKIE_SECURE
         value: "true"
+      - key: TRUST_FORWARDED
+        value: "true"
       - key: WEB_REGISTRATION
         value: "false"
       - key: GEMINI_API_KEY

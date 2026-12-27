@@ -184,6 +184,7 @@ function iaReescribir() {
     const avisar = iaAvisar(salida);
     const antes = await iaAnalizarTodo(texto, avisar);
     const secciones = iaSecciones(texto), nuevas = [];
+    toast(`Esta reescritura usa unas ${secciones.length * 3} consultas de tu límite diario`);
     for (const [i, s] of secciones.entries()) {
       avisar(`Reescribiendo sección ${i + 1} de ${secciones.length}...`);
       const r = await callAI(IA_PROMPT_REESCRIBIR, [{ role: 'user', content: s }]);

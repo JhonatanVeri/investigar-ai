@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     secret_dir: str = ""     # carpeta para .secret_key (volumen en Docker)
     local_proxy: bool = False  # el puerto solo se publica en este equipo (docker-compose)
     daily_limit: int = 200  # consultas por usuario y día; 0 = sin límite
+    utc_offset: int = -5    # el día del límite cambia a medianoche de Colombia
+    trust_forwarded: bool = False  # hay un proxy delante: la IP real va en X-Forwarded-For
     # despliegue con HTTPS
     cookie_secure: bool = False
     web_registration: bool = True
