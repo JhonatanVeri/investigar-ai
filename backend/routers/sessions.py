@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,10 +19,16 @@ def utcnow() -> datetime:
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
+class Fuente(BaseModel):
+    uri: str = Field(max_length=2000, pattern=r"^https?://")
+    title: str = Field(default="", max_length=500)
+
+
 class MessageIn(BaseModel):
     role: str = Field(max_length=16)
     content: str = Field(max_length=200_000)
     provider: str = Field(default="gemini", max_length=32)
+    sources: list[Fuente] = Field(default_factory=list, max_length=40)
 
 
 class SessionCreate(BaseModel):
@@ -41,7 +47,13 @@ class MessageSchema(BaseModel):
     role: str
     content: str
     provider: str
+    sources: list[Fuente] = []
     created_at: datetime
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _sin_fuentes(cls, v):  # los mensajes anteriores a esta columna
+        return v or []
 
     class Config:
         from_attributes = True
@@ -145,7 +157,8 @@ async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depen
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
-    msg = Message(session_id=session_id, role=data.role, content=data.content, provider=data.provider)
+    msg = Message(session_id=session_id, role=data.role, content=data.content, provider=data.provider,
+                  sources=[f.model_dump() for f in data.sources])
     db.add(msg)
     # bump session.updated_at
     await db.execute(

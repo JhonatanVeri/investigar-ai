@@ -1,7 +1,7 @@
 """Gestión de usuarios. No muestra conversaciones ni citas (restablecer una clave sí permite entrar en la cuenta)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import administrador, cifrar, validar_clave, validar_usuario
@@ -57,3 +57,15 @@ async def cambiar(user_id: int, data: Cambios, db: AsyncSession = Depends(get_db
         usuario.password_hash = cifrar(data.clave)
     await db.commit()
     return {"ok": True}
+
+
+@router.delete("/usuarios/{user_id}", status_code=204)
+async def borrar(user_id: int, db: AsyncSession = Depends(get_db)):
+    """Elimina la cuenta y todo lo suyo (la base lo borra en cascada)."""
+    usuario = await db.get(User, user_id)
+    if not usuario:
+        raise HTTPException(404, "Usuario no encontrado")
+    if usuario.is_admin:
+        raise HTTPException(400, "La cuenta administradora no se puede eliminar")
+    await db.execute(delete(User).where(User.id == user_id))
+    await db.commit()

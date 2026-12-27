@@ -23,6 +23,8 @@ from backend import models  # noqa: E402,F401
 async def volcar() -> dict:
     datos = {}
     async with engine.connect() as c:
+        # todas las tablas salen de la misma instantánea: no quedan mensajes sin su conversación
+        await c.execution_options(isolation_level="REPEATABLE READ")
         # una base sin actualizar puede no tener todas las tablas ni columnas
         existentes = await c.run_sync(lambda s: {
             t: {col["name"] for col in inspect(s).get_columns(t)} for t in inspect(s).get_table_names()})

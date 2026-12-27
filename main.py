@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -5,10 +7,12 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pathlib import Path
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import crear_admin_inicial, usuario_actual
 from backend.config import get_settings
-from backend.db.database import AsyncSessionLocal, create_tables
+from backend.db.database import AsyncSessionLocal, create_tables, get_db
 from backend.routers import sessions, admin, arxiv, auth, citations, documents, projects, docs, llm, verify, config as config_router
 
 settings = get_settings()
@@ -16,12 +20,17 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    try:
-        await create_tables()
-        async with AsyncSessionLocal() as db:
-            await crear_admin_inicial(db)
-    except Exception as e:
-        print(f"AVISO: Advertencia al verificar base de datos al inicio: {e}")
+    # la base puede tardar en aceptar conexiones; si no responde, el arranque falla a la vista
+    for intento in range(5):
+        try:
+            await create_tables()
+            break
+        except Exception:
+            if intento == 4:
+                raise
+            await asyncio.sleep(2)
+    async with AsyncSessionLocal() as db:
+        await crear_admin_inicial(db)
     yield
 
 
@@ -65,6 +74,12 @@ async def proteger(request, call_next):
     return respuesta
 
 
+@app.exception_handler(Exception)
+async def error_no_previsto(request, exc):
+    logging.getLogger("investigar").error("Error en %s %s", request.method, request.url.path, exc_info=exc)
+    return JSONResponse({"detail": "Error interno. Intenta de nuevo."}, status_code=500, headers=CABECERAS)
+
+
 # Rechaza nombres de dominio ajenos (evita DNS rebinding)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.hosts)
 
@@ -94,7 +109,8 @@ app.include_router(docs.router, dependencies=[Depends(usuario_actual)])
 
 
 @app.get("/health", tags=["health"])
-async def health():
+async def health(db: AsyncSession = Depends(get_db)):
+    await db.execute(text("SELECT 1"))
     return {"status": "ok", "version": "1.0.0"}
 
 

@@ -8,7 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import select  # noqa: E402
 
-from backend.auth import MIN_CLAVE, cifrar  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+
+from backend.auth import MIN_CLAVE, cifrar, validar_clave, validar_usuario  # noqa: E402
 from backend.db.database import AsyncSessionLocal, create_tables, engine  # noqa: E402
 from backend.models import User  # noqa: E402
 
@@ -29,10 +31,15 @@ async def guardar(nombre: str, clave: str):
 
 
 if __name__ == "__main__":
-    nombre = input("Usuario: ").strip().lower()
+    nombre = input("Usuario: ")
     clave = getpass.getpass(f"Contraseña (mínimo {MIN_CLAVE}): ")
-    if len(nombre) < 3 or len(clave) < MIN_CLAVE or clave != getpass.getpass("Repite la contraseña: "):
-        sys.exit("Usuario muy corto, contraseña muy corta o no coinciden.")
+    try:
+        nombre = validar_usuario(nombre)
+        validar_clave(clave)
+    except HTTPException as e:
+        sys.exit(e.detail)
+    if clave != getpass.getpass("Repite la contraseña: "):
+        sys.exit("Las contraseñas no coinciden.")
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     asyncio.run(guardar(nombre, clave))
