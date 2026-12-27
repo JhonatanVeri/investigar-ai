@@ -13,14 +13,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import respaldo  # noqa: E402
 import restaurar  # noqa: E402
 
+GROQ = {"model": "openai/gpt-oss-20b"}
+
 
 def test_limite_diario(admin, usuario, monkeypatch):
     original = httpx.AsyncClient
     monkeypatch.setattr(llm.httpx, "AsyncClient", lambda **kw: original(
         transport=httpx.MockTransport(lambda p: httpx.Response(200, json={})), **kw))
     monkeypatch.setattr(get_settings(), "daily_limit", 2)
-    assert [usuario.post("/api/llm/groq", json={}).status_code for _ in range(3)] == [200, 200, 429]
-    assert [admin.post("/api/llm/groq", json={}).status_code for _ in range(3)] == [200, 200, 200]
+    assert [usuario.post("/api/llm/groq", json=GROQ).status_code for _ in range(3)] == [200, 200, 429]
+    assert [admin.post("/api/llm/groq", json=GROQ).status_code for _ in range(3)] == [200, 200, 200]
     assert admin.get("/api/admin/usuarios").json()[1]["consultas_hoy"] == 3
 
 

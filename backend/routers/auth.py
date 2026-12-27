@@ -1,5 +1,6 @@
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -14,7 +15,7 @@ from backend.models import Citation, Session, User
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 LOCALES = {"127.0.0.1", "::1"}
-MAX_INTENTOS, VENTANA = 5, 300
+MAX_INTENTOS, MAX_POR_IP, VENTANA = 5, 20, 300
 _fallos: dict[str, list[float]] = {}
 
 
@@ -23,9 +24,28 @@ class Credenciales(BaseModel):
     clave: str = Field(max_length=200)
 
 
+@lru_cache
+def _senuelo() -> str:
+    return cifrar("x" * 16)
+
+
 def _entrar(respuesta: Response, request: Request, usuario: User):
     respuesta.set_cookie(COOKIE, crear_token(usuario), max_age=DURACION, httponly=True,
                          samesite="strict", secure=get_settings().cookie_secure or request.url.scheme == "https")
+
+
+def _ip(request: Request) -> str:
+    """Detrás de un proxy, la última dirección de X-Forwarded-For es la que puso el proxy."""
+    reenviada = request.headers.get("x-forwarded-for", "")
+    if get_settings().trust_forwarded and reenviada:
+        return reenviada.split(",")[-1].strip()
+    return request.client.host
+
+
+def _recientes(clave: str, ahora: float) -> list[float]:
+    for vieja in [k for k, v in _fallos.items() if not v or ahora - v[-1] >= VENTANA]:
+        del _fallos[vieja]
+    return [t for t in _fallos.get(clave, []) if ahora - t < VENTANA]
 
 
 async def _hay_usuarios(db: AsyncSession) -> bool:
@@ -68,17 +88,22 @@ async def registro(data: Credenciales, request: Request, response: Response,
 @router.post("/login", dependencies=[Depends(mismo_origen)])
 async def login(data: Credenciales, request: Request, response: Response,
                 db: AsyncSession = Depends(get_db)):
-    origen, ahora = f"{request.client.host}:{data.usuario.strip().lower()}", time.time()
-    recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
-    if len(recientes) >= MAX_INTENTOS:
+    ahora, ip = time.time(), _ip(request)
+    origen, por_ip = f"{ip}:{data.usuario.strip().lower()}", f"ip:{ip}"
+    recientes, todos = _recientes(origen, ahora), _recientes(por_ip, ahora)
+    if len(recientes) >= MAX_INTENTOS or len(todos) >= MAX_POR_IP:
         raise HTTPException(429, "Demasiados intentos. Espera 5 minutos")
     _fallos[origen] = recientes + [ahora]  # se cuenta antes de verificar
+    _fallos[por_ip] = todos + [ahora]
     usuario = await db.scalar(select(User).where(User.username == data.usuario.strip().lower()))
-    if not usuario or not coincide(data.clave, usuario.password_hash):
+    # se calcula siempre: el tiempo de respuesta no revela qué usuarios existen
+    valida = coincide(data.clave, usuario.password_hash if usuario else _senuelo())
+    if not usuario or not valida:
         raise HTTPException(401, "Usuario o contraseña incorrectos")
     if not usuario.active:
         raise HTTPException(403, "Tu cuenta está desactivada. Habla con el administrador")
     _fallos.pop(origen, None)
+    _fallos[por_ip].pop()  # un ingreso correcto no cuenta contra la dirección
     usuario.last_login = datetime.now(timezone.utc)
     await db.commit()
     _entrar(response, request, usuario)

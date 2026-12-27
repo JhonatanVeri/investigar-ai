@@ -6,8 +6,10 @@ import xml.etree.ElementTree as ET
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+
+from backend.limite import limitar
 
 router = APIRouter(prefix="/api/verify", tags=["verify"])
 
@@ -157,7 +159,7 @@ async def _verificar(client: httpx.AsyncClient, ref: str) -> dict:
     return _resultado(ref, estado, "; ".join(difs), mejor)
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(limitar("verificar", 10))])
 async def verify(data: VerifyRequest):
     refs = [r.strip()[:1000] for r in data.referencias if r.strip()]
     limite = asyncio.Semaphore(3)
