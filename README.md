@@ -209,7 +209,7 @@ Todo, salvo `/health` y el inicio de sesión, exige haber entrado.
 - El `.env` tiene prioridad sobre las variables del sistema y nunca se sube al repositorio.
 - Cerrar sesión la cierra en todos los dispositivos.
 - Cada usuario ve solo sus datos; la app no le muestra al administrador conversaciones ajenas, aunque puede restablecer contraseñas (y con eso entrar en una cuenta) y accede al servidor y a las copias.
-- Los scripts externos llevan `integrity`: al cambiar de versión hay que recalcularlo.
+- Las librerías de JavaScript se sirven desde `frontend/vendor`: Dependabot no las actualiza, hay que revisarlas a mano.
 - `start-red.bat` permite entrar desde el celular en la misma red, **sin cifrar**: solo en redes de confianza.
 
 ## Pruebas y despliegue
