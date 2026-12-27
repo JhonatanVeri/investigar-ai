@@ -8,6 +8,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from docx.text.paragraph import Paragraph
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -25,6 +26,23 @@ def _revisar_docx(datos: bytes):
     if xml > MAX_XML or sum(p.file_size for p in partes) > MAX_EXPANDIDO:
         raise HTTPException(413, "El documento es demasiado grande al descomprimirlo")
 XML_INVALIDO = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _texto_docx(doc) -> str:
+    """Párrafos y tablas en su orden, más encabezados y pies de página."""
+    def bloques(contenedor):
+        for b in contenedor.iter_inner_content():
+            if isinstance(b, Paragraph):
+                yield b.text
+                continue
+            for fila in b.rows:
+                # una celda combinada aparece repetida
+                celdas = [c.text for i, c in enumerate(fila.cells) if not i or c._tc is not fila.cells[i - 1]._tc]
+                yield " | ".join(celdas)
+
+    margenes = [t for s in doc.sections for parte in (s.header, s.footer)
+                if not parte.is_linked_to_previous for t in bloques(parte)]
+    return "\n\n".join(t for t in [*bloques(doc), *margenes] if t.strip(" |\n\t"))
 
 
 class SinTexto(HTTPException):
@@ -47,7 +65,7 @@ async def leer_paginas(file: UploadFile) -> list[str]:
             paginas = [re.sub(r"(?<![.:!?])\n", " ", p.extract_text() or "") for p in lector.pages]
         elif nombre.endswith(".docx"):
             _revisar_docx(datos)
-            paginas = ["\n\n".join(p.text for p in Document(io.BytesIO(datos)).paragraphs if p.text.strip())]
+            paginas = [_texto_docx(Document(io.BytesIO(datos)))]
         elif nombre.endswith(".txt"):
             paginas = [datos.decode("utf-8", errors="replace")]
         else:

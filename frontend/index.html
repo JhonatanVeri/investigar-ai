@@ -488,8 +488,9 @@
       <button class="cite-tab-btn active" onclick="showCiteFormat('apa',this)">APA</button>
       <button class="cite-tab-btn" onclick="showCiteFormat('ieee',this)">IEEE</button>
     </div>
-    <div id="cite-box-apa" class="citation-format"></div>
-    <div id="cite-box-ieee" class="citation-format" style="display:none"></div>
+    <p class="modal-sub">Puedes corregir el texto antes de guardar: revisa sobre todo los apellidos compuestos.</p>
+    <div id="cite-box-apa" class="citation-format" contenteditable="true"></div>
+    <div id="cite-box-ieee" class="citation-format" contenteditable="true" style="display:none"></div>
     <div class="modal-btns" style="justify-content:space-between">
       <button class="btn-cancel" onclick="saveCitation()"><i data-i="guardar"></i> Guardar</button>
       <div style="display:flex;gap:8px">
