@@ -9,7 +9,8 @@ Write-Host "===================================================" -ForegroundColo
 if (-not (Test-Path ".env")) {
     Write-Host "[!] No se encontro .env - copiando desde .env.example..." -ForegroundColor Yellow
     Copy-Item ".env.example" ".env"
-    Write-Host "[!] Edita .env con tus credenciales antes de continuar." -ForegroundColor Yellow
+    Write-Host "[!] Edita .env con tus credenciales y vuelve a ejecutar start.ps1." -ForegroundColor Yellow
+    exit 1
 }
 
 Write-Host "[*] Verificando base de datos y tablas..." -ForegroundColor Gray

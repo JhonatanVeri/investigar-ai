@@ -27,6 +27,7 @@ async function cargarUsuarios() {
       ${u.admin ? '' : `<div class="arxiv-card-actions">
         <button class="arxiv-btn" onclick="abrirClave(${Number(u.id)})">Restablecer contraseña</button>
         <button class="arxiv-btn" onclick="activarUsuario(${Number(u.id)})">${u.activo ? 'Desactivar' : 'Activar'}</button>
+        <button class="arxiv-btn" onclick="eliminarUsuario(${Number(u.id)})">Eliminar</button>
       </div>`}
     </div>`).join('');
   } catch (e) {
@@ -51,6 +52,17 @@ async function activarUsuario(id) {
   if (u.activo && !await confirmar('No podrá ingresar; sus datos se conservan.', { titulo: `¿Desactivar a ${u.usuario}?`, aceptar: 'Desactivar', peligro: false })) return;
   try {
     await pedir(`/api/admin/usuarios/${id}`, 'PATCH', { activo: !u.activo });
+    cargarUsuarios();
+  } catch (e) { toast('' + e.message); }
+}
+
+async function eliminarUsuario(id) {
+  const u = usuarios.find(x => x.id === id);
+  if (!u || !await confirmar('Se borran sus conversaciones, proyectos, documentos y citas. No se puede deshacer.',
+    { titulo: `¿Eliminar a ${u.usuario}?`, aceptar: 'Eliminar' })) return;
+  try {
+    await pedir(`/api/admin/usuarios/${id}`, 'DELETE');
+    toast('Usuario eliminado');
     cargarUsuarios();
   } catch (e) { toast('' + e.message); }
 }

@@ -57,7 +57,7 @@ function iaMetricas(texto) {
 async function iaAnalizarTexto(texto) {
   const m = iaMetricas(texto);
   const local = Math.round((m.uniformidad + m.muletillas + m.repeticion) / 3);
-  const r = await callAI(IA_PROMPT_DETECTAR, [{ role: 'user', content: texto }]);
+  const r = await callAI(IA_PROMPT_DETECTAR, [{ role: 'user', content: texto }], null, false, null, 0);
   let modelo = null;
   try {
     modelo = JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]);
@@ -79,7 +79,7 @@ function iaTarjeta(titulo, a) {
     ? `<div class="citation-label" style="margin-top:10px">${nombre}</div><ul style="margin:4px 0 0 18px;font-size:13px">${items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
     : '';
   return `<div class="arxiv-card">
-    <div class="arxiv-card-title">${titulo}: <span style="color:${color}">${a.total}% IA (estimado)</span></div>
+    <div class="arxiv-card-title">${titulo}: <span style="color:${color}">indicios ${a.total >= 60 ? 'altos' : a.total >= 30 ? 'medios' : 'bajos'} (≈${Math.round(a.total / 5) * 5}% IA)</span></div>
     <div style="height:8px;border-radius:8px;background:var(--gray-100);overflow:hidden"><div style="height:100%;width:${a.total}%;background:${color}"></div></div>
     <div class="arxiv-card-meta" style="margin-top:8px;flex-wrap:wrap">
       <span>Modelo: ${a.modelo === null ? 'no disponible' : a.modelo + '%'}</span>
@@ -89,6 +89,7 @@ function iaTarjeta(titulo, a) {
     </div>
     ${lista('Señales', a.senales)}
     ${lista('Frases a revisar', a.frases)}
+    <p class="modal-sub" style="margin:10px 0 0">Cifra aproximada y sin validar: no prueba quién escribió el texto. Este resultado no se guarda.</p>
   </div>`;
 }
 

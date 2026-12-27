@@ -84,3 +84,18 @@ def test_copia_de_una_base_sin_actualizar(admin):
     finally:
         admin.portal.call(quitar, "ALTER TABLE citations ADD COLUMN project_id INTEGER "
                                   "REFERENCES projects(id) ON DELETE SET NULL")
+
+
+def test_las_fuentes_se_guardan(admin):
+    s = admin.post("/api/sessions", json={}).json()["id"]
+    url = f"/api/sessions/{s}/messages"
+    fuente = {"uri": "https://ejemplo.org", "title": "Ejemplo"}
+    assert admin.post(url, json={"role": "assistant", "content": "x", "sources": [fuente]}).status_code == 201
+    mala = {"role": "assistant", "content": "x", "sources": [{"uri": "javascript:alert(1)"}]}
+    assert admin.post(url, json=mala).status_code == 422
+    assert admin.get(url).json()[0]["sources"] == [fuente]
+
+
+def test_las_claves_de_ejemplo_no_cuentan():
+    s = Settings(database_url="postgres://u:p@h/db", gemini_api_key="AIzaSy_TU_CLAVE_AQUI", _env_file=None)
+    assert s.gemini_api_key == ""

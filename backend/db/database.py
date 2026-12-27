@@ -36,6 +36,7 @@ async def create_tables():
         await conn.execute(text(
             "ALTER TABLE projects ADD COLUMN IF NOT EXISTS instructions TEXT NOT NULL DEFAULT ''"))
         await conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS vectors JSON"))
+        await conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS sources JSON"))
         for columna in ("is_admin BOOLEAN NOT NULL DEFAULT FALSE",
                         "active BOOLEAN NOT NULL DEFAULT TRUE",
                         "last_login TIMESTAMPTZ"):

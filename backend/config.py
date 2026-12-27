@@ -34,6 +34,11 @@ class Settings(BaseSettings):
         return re.sub(r"^postgres(ql)?://", "postgresql+asyncpg://", url)
     expose_docs: bool = False
 
+    @field_validator("gemini_api_key", "groq_api_key")
+    @classmethod
+    def _sin_ejemplos(cls, clave: str) -> str:
+        return "" if "TU_CLAVE" in clave else clave
+
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
         # El .env del proyecto tiene prioridad sobre las variables del sistema.

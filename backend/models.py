@@ -75,6 +75,7 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False)   # user | assistant | system
     content: Mapped[str] = mapped_column(Text, nullable=False)
     provider: Mapped[str] = mapped_column(String(32), default="gemini")  # gemini | groq
+    sources: Mapped[list | None] = mapped_column(JSON, nullable=True)  # enlaces de la búsqueda web
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     session: Mapped["Session"] = relationship("Session", back_populates="messages")

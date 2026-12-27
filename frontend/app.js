@@ -188,9 +188,9 @@ async function apiCreateSession(tab, title) {
   return (await r.json()).id;
 }
 
-async function apiAddMessage(sessionId, role, content) {
+async function apiAddMessage(sessionId, role, content, sources = []) {
   try {
-    await pedir(`/api/sessions/${sessionId}/messages`, 'POST', { role, content, provider: activeProvider });
+    await pedir(`/api/sessions/${sessionId}/messages`, 'POST', { role, content, provider: activeProvider, sources: sources.slice(0, 40) });
   } catch (e) {
     toast('Este mensaje no se guardó en el historial');
   }
@@ -273,7 +273,9 @@ async function restoreSession(id) {
   if (msgs.length) hideEmptyState(tab);
   else showEmptyState(tab);
   msgs.forEach(m => {
-    if (m.role !== 'system') appendMsg(tab, m.role === 'user' ? 'user' : 'ai', m.content, true);
+    if (m.role === 'system') return;
+    const div = appendMsg(tab, m.role === 'user' ? 'user' : 'ai', m.content, true, m.provider);
+    if (m.sources?.length) addSources(div, m.sources);
   });
   if (tab === 'chat') {
     const titleEl = document.getElementById('chat-session-title');
@@ -347,7 +349,7 @@ function recortar(historia, maximo = 60000) {
 
 // ── AI API ────────────────────────────────────────────────────────────────────
 // Con onText la respuesta llega por partes: recibe el texto acumulado
-async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null) {
+async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null, temperatura = 0.7) {
   systemPrompt += '\n\nNo uses emojis.';
   messages = recortar(messages);
   // Solo Gemini puede leer PDF y buscar en la web: sin él se avisa, nunca se responde "como si"
@@ -358,7 +360,7 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
     activeProvider = 'gemini';
     updateBadge();
     try {
-      return await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText);
+      return await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText, temperatura);
     } catch (err) {
       if (err.propio) throw err;
       throw new Error(`No se pudo ${soloGemini} con Gemini (${err.message}). No se usó Groq porque no puede hacerlo; intenta de nuevo.`);
@@ -369,7 +371,7 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
     activeProvider = 'gemini';
     updateBadge();
     try {
-      return await _callGemini(systemPrompt, messages, null, false, onText);
+      return await _callGemini(systemPrompt, messages, null, false, onText, temperatura);
     } catch (err) {
       console.warn('Gemini no disponible:', err.message);
       // sesión vencida, límite diario o petición rechazada por la app: Groq no lo arregla
@@ -383,7 +385,7 @@ async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = fals
   }
   activeProvider = 'groq';
   updateBadge();
-  return _callGroq(systemPrompt, messages, onText);
+  return _callGroq(systemPrompt, messages, onText, temperatura);
 }
 
 // propio: el error lo dio esta app (campo detail), no el proveedor
@@ -437,7 +439,7 @@ const fuentesGemini = c => (c?.groundingMetadata?.groundingChunks || [])
   .filter(x => /^https?:\/\//i.test(x.web?.uri || ''))
   .map(x => ({ uri: x.web.uri, title: x.web.title || x.web.uri }));
 
-async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText) {
+async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText, temperatura) {
   const contents = messages.map((m, i) => {
     const parts = [];
     if (pdfBase64 && i === messages.length - 1 && m.role === 'user') {
@@ -450,7 +452,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   const body = {
     system_instruction: { parts: [{ text: systemPrompt }] },
     contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+    generationConfig: { temperature: temperatura, maxOutputTokens: 8192 }
   };
   if (useSearch) body.tools = [{ google_search: {} }];
 
@@ -498,7 +500,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
   return cerrarRespuesta(text, sources, candidate?.finishReason, useSearch);
 }
 
-async function _callGroq(systemPrompt, messages, onText) {
+async function _callGroq(systemPrompt, messages, onText, temperatura) {
   let lastErr = null;
   for (let i = 0; i < GROQ_MODELS.length; i++) {
     const model = GROQ_MODELS[(groqModelIndex + i) % GROQ_MODELS.length];
@@ -512,7 +514,7 @@ async function _callGroq(systemPrompt, messages, onText) {
             { role: 'system', content: systemPrompt },
             ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
           ],
-          temperature: 0.7,
+          temperature: temperatura,
           max_tokens: 4096,
           stream: Boolean(onText)
         })
@@ -629,7 +631,7 @@ async function sendMessage(tab) {
     const result = await callAI(sys, historia, pdf?.base64, useSearch, vivo.escribir);
 
     historia.push({ role: 'assistant', content: result.text });
-    await apiAddMessage(sesion, 'assistant', result.text); // en su conversación, se esté viendo o no
+    await apiAddMessage(sesion, 'assistant', result.text, result.sources); // en su conversación, se esté viendo o no
     if (vigente()) {
       removeTyping(tab);
       const msgDiv = vivo.terminar(result.text);
@@ -705,7 +707,7 @@ async function runAgent() {
     const result = await callAI(sys, historia, pdfData.agente?.base64, true, vivo.escribir);
 
     historia.push({ role: 'assistant', content: result.text });
-    await apiAddMessage(sesion, 'assistant', result.text);
+    await apiAddMessage(sesion, 'assistant', result.text, result.sources);
     if (vigente()) {
       stepEls.forEach(el => {
         el.className = 'agent-step done';
@@ -780,6 +782,7 @@ async function runGeminiSearch() {
       <div class="arxiv-card-title">${escapeHtml(query)}</div>
       <div style="font-size:13px;line-height:1.75;color:var(--gray-700);margin-top:8px">${renderMarkdown(result.text)}</div>
       ${sourcesHtml}
+      <p class="modal-sub" style="margin:12px 0 0">Este resultado no se guarda: expórtalo o cópialo si lo necesitas.</p>
       <div class="arxiv-card-actions" style="margin-top:14px">
         <button class="arxiv-btn green" onclick="sendLastDeepSearchToChat()">${icono('chat')} Analizar en Chat</button>
         <button class="arxiv-btn" onclick="copyLastDeepSearch()">${icono('copiar')} Copiar</button>
@@ -1114,14 +1117,14 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function appendMsg(tab, role, textContent, isMarkdown = false) {
+function appendMsg(tab, role, textContent, isMarkdown = false, proveedor = activeProvider) {
   const container = document.getElementById('msgs-' + tab);
   if (!container) return null;
   const div = document.createElement('div');
   div.className = 'msg ' + role;
   const icon   = icono(role === 'agent' ? 'robot' : role === 'user' ? 'persona' : 'ia');
   const bubble = isMarkdown ? renderMarkdown(textContent) : escapeHtml(textContent).replace(/\n/g, '<br>');
-  const providerTag = role !== 'user' ? `<span class="msg-provider-tag ${activeProvider === 'groq' ? 'groq' : ''}">${activeProvider}</span>` : '';
+  const providerTag = role !== 'user' ? `<span class="msg-provider-tag ${proveedor === 'groq' ? 'groq' : ''}">${escapeHtml(proveedor)}</span>` : '';
   div.innerHTML = `<div class="msg-avatar">${icon}</div><div class="msg-content"><div class="msg-bubble">${bubble}</div><div class="msg-actions"><button class="msg-action-btn" onclick="copyBubble(this)">${icono('copiar')} Copiar</button>${providerTag}</div></div>`;
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
@@ -1268,12 +1271,14 @@ function triggerPDF(tab) {
 function handlePDF(event, tab) {
   const file = event.target.files[0];
   if (!file) return;
+  event.target.value = '';
+  if (!/\.pdf$/i.test(file.name)) return toast('Adjunta un archivo PDF');
+  if (file.size > 10 * 1024 * 1024) return toast('El PDF supera 10 MB');
   const r = new FileReader();
   r.onload = e => {
     adjuntarPDF(tab, { base64: e.target.result.split(',')[1], name: file.name });
   };
   r.readAsDataURL(file);
-  event.target.value = '';
 }
 
 function adjuntarPDF(tab, pdf) {
