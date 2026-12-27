@@ -34,7 +34,7 @@ jobs:
           pip install ruff pip-audit
           ruff check --select E9,F .
           pip-audit -r requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       - run: for f in frontend/*.js; do node --check "$f"; done
