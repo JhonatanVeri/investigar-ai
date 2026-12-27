@@ -8,14 +8,15 @@ from backend.db.database import get_db
 from backend.auth import usuario_actual
 from backend.models import Citation, User
 from backend.routers.projects import proyecto_propio
+from backend.tipos import Id
 
 router = APIRouter(prefix="/api/citations", tags=["citations"])
 
 
 class CitationCreate(BaseModel):
     title: str = Field(max_length=1000)
-    apa: str = Field(max_length=4000)
-    ieee: str = Field(max_length=4000)
+    apa: str = Field(max_length=10_000)
+    ieee: str = Field(max_length=10_000)
     arxiv_id: str | None = Field(default=None, max_length=64)
     project_id: int | None = None
 
@@ -57,7 +58,7 @@ async def create_citation(data: CitationCreate, db: AsyncSession = Depends(get_d
 
 @router.delete("/{citation_id}", status_code=204)
 @router.delete("/{citation_id}/", status_code=204, include_in_schema=False)
-async def delete_citation(citation_id: int, db: AsyncSession = Depends(get_db),
+async def delete_citation(citation_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(select(Citation).where(Citation.id == citation_id, Citation.user_id == user.id))
     if not result.scalar_one_or_none():

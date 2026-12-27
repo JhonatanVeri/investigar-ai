@@ -57,3 +57,10 @@ def test_word_con_tablas_listas_y_referencias(admin):
 def test_nombres_repetidos(admin):
     subir = lambda t: admin.post("/api/documents", files={"file": ("informe.txt", t)}).json()["name"]
     assert [subir(b"uno"), subir(b"dos")] == ["informe.txt", "informe (2).txt"]
+
+
+def test_validaciones(admin):
+    assert admin.post("/api/projects", json={"name": "   "}).status_code == 422
+    assert admin.delete("/api/citations/1766800000000").status_code == 422
+    assert admin.post("/api/sessions", json={"tab": "x\"]"}).status_code == 422
+    assert admin.delete("/api/sessions/999").status_code == 404

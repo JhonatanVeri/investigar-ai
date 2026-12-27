@@ -316,7 +316,10 @@ async function updateSessionTitle() {
 // mientras se crea, la persona puede cambiar de pestaña o empezar otra conversación.
 async function saveCurrentSession(tab, userMsg) {
   if (currentSessionId) return currentSessionId;
-  const title = userMsg.substring(0, 48) + (userMsg.length > 48 ? '...' : '');
+  // si ya se escribió un título antes del primer mensaje, se respeta
+  const escrito = tab === 'chat' ? document.getElementById('chat-session-title')?.textContent.trim() : '';
+  const title = escrito && escrito !== 'Nueva conversación' ? escrito.slice(0, 256)
+    : userMsg.substring(0, 48) + (userMsg.length > 48 ? '...' : '');
   const historia = histories[tab];
   let id;
   try {

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete
@@ -9,6 +10,7 @@ from backend.db.database import get_db
 from backend.auth import usuario_actual
 from backend.models import Session, Message, User
 from backend.routers.projects import proyecto_propio
+from backend.tipos import Id
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -25,14 +27,14 @@ class Fuente(BaseModel):
 
 
 class MessageIn(BaseModel):
-    role: str = Field(max_length=16)
+    role: Literal["user", "assistant"]
     content: str = Field(max_length=200_000)
-    provider: str = Field(default="gemini", max_length=32)
+    provider: Literal["gemini", "groq"] = "gemini"
     sources: list[Fuente] = Field(default_factory=list, max_length=40)
 
 
 class SessionCreate(BaseModel):
-    tab: str = Field(default="chat", max_length=32)
+    tab: Literal["chat", "agente", "hipotesis", "redactar", "documentos"] = "chat"
     title: str = Field(default="Nueva conversación", max_length=256)
     project_id: int | None = None
 
@@ -107,7 +109,7 @@ async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)
 
 @router.get("/{session_id}", response_model=SessionSchema)
 @router.get("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
-async def get_session(session_id: int, db: AsyncSession = Depends(get_db),
+async def get_session(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(
         select(Session).options(selectinload(Session.messages)).where(Session.id == session_id, Session.user_id == user.id)
@@ -120,7 +122,7 @@ async def get_session(session_id: int, db: AsyncSession = Depends(get_db),
 
 @router.patch("/{session_id}", response_model=SessionSchema)
 @router.patch("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
-async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession = Depends(get_db),
+async def update_session(session_id: Id, data: SessionUpdate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(
         select(Session).options(selectinload(Session.messages)).where(Session.id == session_id, Session.user_id == user.id)
@@ -143,15 +145,17 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
 
 @router.delete("/{session_id}", status_code=204)
 @router.delete("/{session_id}/", status_code=204, include_in_schema=False)
-async def delete_session(session_id: int, db: AsyncSession = Depends(get_db),
+async def delete_session(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    await db.execute(delete(Session).where(Session.id == session_id, Session.user_id == user.id))
+    borradas = await db.execute(delete(Session).where(Session.id == session_id, Session.user_id == user.id))
+    if not borradas.rowcount:
+        raise HTTPException(status_code=404, detail="Sesión no encontrada")
     await db.commit()
 
 
 @router.post("/{session_id}/messages", response_model=MessageSchema, status_code=201)
 @router.post("/{session_id}/messages/", response_model=MessageSchema, status_code=201, include_in_schema=False)
-async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depends(get_db),
+async def add_message(session_id: Id, data: MessageIn, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(select(Session).where(Session.id == session_id, Session.user_id == user.id))
     session = result.scalar_one_or_none()
@@ -171,8 +175,10 @@ async def add_message(session_id: int, data: MessageIn, db: AsyncSession = Depen
 
 @router.get("/{session_id}/messages", response_model=list[MessageSchema])
 @router.get("/{session_id}/messages/", response_model=list[MessageSchema], include_in_schema=False)
-async def get_messages(session_id: int, db: AsyncSession = Depends(get_db),
+async def get_messages(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
+    if not await db.scalar(select(Session.id).where(Session.id == session_id, Session.user_id == user.id)):
+        raise HTTPException(status_code=404, detail="Sesión no encontrada")
     result = await db.execute(
         select(Message).join(Session).where(Message.session_id == session_id, Session.user_id == user.id).order_by(Message.id)
     )

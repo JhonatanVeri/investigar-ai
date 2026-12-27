@@ -1,22 +1,25 @@
 """Proyectos de investigación: agrupan conversaciones, citas y documentos."""
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import usuario_actual
 from backend.db.database import get_db
 from backend.models import Citation, Document, Project, Session, User
+from backend.tipos import Id
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
 class ProjectIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)  # "   " no es un nombre
     name: str = Field(min_length=1, max_length=120)
     instructions: str = Field(default="", max_length=8000)
 
 
 class ProjectUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     name: str | None = Field(default=None, min_length=1, max_length=120)
     instructions: str | None = Field(default=None, max_length=8000)
 
@@ -48,24 +51,24 @@ async def listar(db: AsyncSession = Depends(get_db), user: User = Depends(usuari
 
 @router.post("", status_code=201)
 async def crear(data: ProjectIn, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
-    proyecto = Project(user_id=user.id, name=data.name.strip(), instructions=data.instructions.strip())
+    proyecto = Project(user_id=user.id, name=data.name, instructions=data.instructions)
     db.add(proyecto)
     await db.commit()
     return _ficha(proyecto)
 
 
 @router.patch("/{project_id}")
-async def editar(project_id: int, data: ProjectUpdate, db: AsyncSession = Depends(get_db),
+async def editar(project_id: Id, data: ProjectUpdate, db: AsyncSession = Depends(get_db),
                  user: User = Depends(usuario_actual)):
     proyecto = await proyecto_propio(db, project_id, user)
     for campo, valor in data.model_dump(exclude_none=True).items():
-        setattr(proyecto, campo, valor.strip())
+        setattr(proyecto, campo, valor)
     await db.commit()
     return _ficha(proyecto)
 
 
 @router.delete("/{project_id}", status_code=204)
-async def borrar(project_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
+async def borrar(project_id: Id, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
     """Sus conversaciones, citas y documentos se conservan, sin proyecto."""
     await db.delete(await proyecto_propio(db, project_id, user))
     await db.commit()

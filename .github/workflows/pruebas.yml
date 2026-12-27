@@ -29,6 +29,11 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Errores de código y dependencias vulnerables
+        run: |
+          pip install ruff pip-audit
+          ruff check --select E9,F .
+          pip-audit -r requirements.txt
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -38,10 +43,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: mkdir -p ../respaldos && sudo chown 1000:1000 ../respaldos  # la app corre con uid 1000
       - run: docker compose up -d --build --wait
       - name: La app responde y deja crear la primera cuenta
         run: |
           curl -fsS http://localhost:8080/health
           curl -fsS -X POST http://localhost:8080/api/auth/registro -H "Content-Type: application/json" -d '{"usuario":"prueba","clave":"clave-de-prueba-ci"}'
+      - name: La copia de seguridad funciona
+        run: docker compose exec -T app python scripts/respaldo.py
       - if: failure()
         run: docker compose logs
