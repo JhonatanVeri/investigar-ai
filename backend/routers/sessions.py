@@ -47,26 +47,30 @@ class MessageSchema(BaseModel):
         from_attributes = True
 
 
-class SessionSchema(BaseModel):
+class SessionSummary(BaseModel):
     id: int
     project_id: int | None = None
     tab: str
     title: str
     created_at: datetime
     updated_at: datetime
-    messages: list[MessageSchema] = []
 
     class Config:
         from_attributes = True
 
 
+class SessionSchema(SessionSummary):
+    messages: list[MessageSchema] = []
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
-@router.get("", response_model=list[SessionSchema])
-@router.get("/", response_model=list[SessionSchema], include_in_schema=False)
+# La lista no lleva mensajes: con muchas conversaciones pesaba decenas de MB. Se piden al abrir cada una.
+@router.get("", response_model=list[SessionSummary])
+@router.get("/", response_model=list[SessionSummary], include_in_schema=False)
 async def list_sessions(tab: str | None = None, project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    q = select(Session).options(selectinload(Session.messages)).where(Session.user_id == user.id).order_by(Session.updated_at.desc())
+    q = select(Session).where(Session.user_id == user.id).order_by(Session.updated_at.desc())
     if tab:
         q = q.where(Session.tab == tab)
     if project_id is not None:

@@ -40,7 +40,8 @@ def test_copia_y_restauracion(admin, tmp_path):
 
     admin.portal.call(vaciar)
     admin.portal.call(restaurar.restaurar, json.loads(archivo.read_text(encoding="utf-8")))
-    assert admin.get("/api/sessions").json()[0]["messages"][0]["content"] == "áéí"
+    assert "messages" not in admin.get("/api/sessions").json()[0]
+    assert admin.get(f"/api/sessions/{s}/messages").json()[0]["content"] == "áéí"
     assert admin.post("/api/sessions", json={}).json()["id"] == s + 1
 
 

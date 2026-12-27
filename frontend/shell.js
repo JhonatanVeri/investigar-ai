@@ -109,14 +109,20 @@ deleteSession = async function (e, id) {
 const abrirSesion = restoreSession;
 restoreSession = async function (id) {
   const tab = sessions.find(s => s.id === id)?.tab || 'chat';
-  const carga = abrirSesion(id);
+  const carga = abrirSesion(id); // si falla, lo que había en pantalla se conserva
   const silueta = document.createElement('div');
   silueta.className = 'msg';
   silueta.innerHTML = esqueleto(2, 'Abriendo conversación...');
-  clearMsgsDOM(tab);
+  const caja = document.getElementById('msgs-' + tab);
   hideEmptyState(tab);
-  document.getElementById('msgs-' + tab)?.appendChild(silueta);
-  try { await carga; } finally { silueta.remove(); }
+  caja?.appendChild(silueta);
+  if (caja) caja.scrollTop = caja.scrollHeight;
+  try {
+    await carga;
+  } finally {
+    silueta.remove();
+    if (!caja?.querySelector('.msg, .agent-step')) showEmptyState(tab);
+  }
 };
 
 try { if (localStorage.getItem('menuPlegado')) document.body.classList.add('menu-plegado'); } catch {}

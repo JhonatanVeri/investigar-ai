@@ -41,6 +41,20 @@ async function enviarLogin(e) {
   }
 }
 
+enviarLogin = sinRepetir(enviarLogin);
+
+// Si la sesión vence en medio del trabajo se vuelve al inicio de sesión. Solo cuenta el 401 de la app:
+// el de un proveedor de IA (clave inválida) llega como "error", no como "detail".
+const pedirSinVigilar = window.fetch;
+window.fetch = async (url, opciones) => {
+  const r = await pedirSinVigilar(url, opciones);
+  if (r.status === 401 && !String(url).startsWith('/api/auth/')) {
+    const d = await r.clone().json().catch(() => ({}));
+    if (typeof d.detail === 'string') mostrarLogin(false);
+  }
+  return r;
+};
+
 async function cerrarSesion() {
   await fetch('/api/auth/logout', { method: 'POST' });
   sessionStorage.clear();

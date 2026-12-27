@@ -26,7 +26,7 @@ const PREGUNTAS = [
   ['¿Qué archivos puedo usar en Documentos?', 'PDF, Word y TXT. Cada respuesta indica su fuente y al pulsarla se ve el texto. Los PDF escaneados de hasta 30 páginas se transcriben con Gemini.'],
   ['¿Para qué sirven los proyectos?', 'Reúnen conversaciones, citas y archivos. Sus instrucciones se usan en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos.'],
   ['¿Cómo descargo mi trabajo?', 'Usa el botón Word en Chat, Agente, Hipótesis, Redactar, Documentos o Citas.'],
-  ['¿Qué significa Gemini o Groq arriba a la derecha?', 'Es el proveedor de IA activo y puedes alternarlo. Si Gemini falla o tarda demasiado, responde Groq. Los PDF adjuntos, Deep Search, el Agente y Web Search necesitan Gemini: si no está disponible verás un error en lugar de una respuesta.'],
+  ['¿Qué significa Gemini o Groq arriba a la derecha?', 'Es el proveedor de IA activo y puedes alternarlo. Si Gemini falla o tarda demasiado, responde Groq. Un PDF adjunto se usa en esa conversación hasta que lo quites con la ×. Los PDF adjuntos, Deep Search, el Agente y Web Search necesitan Gemini: si no está disponible verás un error en lugar de una respuesta.'],
   ['¿Hay un límite de consultas?', 'Sí, cada usuario tiene un límite diario (200 si no se ha cambiado). El administrador no tiene límite.'],
   ['¿Cómo cambio mi contraseña o qué hago si la olvidé?', 'Pulsa tu nombre y elige Contraseña. Si la olvidaste, pide al administrador que la restablezca. Debe tener al menos 10 caracteres.'],
   ['¿Cómo creo o desactivo una cuenta?', 'En la sección Usuarios. No muestra conversaciones, pero al restablecer una contraseña se puede entrar en esa cuenta: hazlo solo si la persona lo pide.', 'admin']

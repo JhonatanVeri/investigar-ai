@@ -186,7 +186,10 @@ function iaReescribir() {
     const secciones = iaSecciones(texto), nuevas = [];
     for (const [i, s] of secciones.entries()) {
       avisar(`Reescribiendo sección ${i + 1} de ${secciones.length}...`);
-      nuevas.push((await callAI(IA_PROMPT_REESCRIBIR, [{ role: 'user', content: s }])).text.trim());
+      const r = await callAI(IA_PROMPT_REESCRIBIR, [{ role: 'user', content: s }]);
+      // nunca se entrega un texto al que le falte el final
+      if (r.cortado) throw new Error(`La sección ${i + 1} volvió incompleta. Divide el texto en partes más cortas.`);
+      nuevas.push(r.text.trim());
     }
     const nuevo = nuevas.join('\n\n');
     const despues = await iaAnalizarTodo(nuevo, avisar);
@@ -205,7 +208,7 @@ function iaReescribir() {
 }
 
 function iaCopiar() {
-  navigator.clipboard.writeText(document.getElementById('ia-reescrito').textContent).then(() => toast('¡Copiado!'));
+  copiar(document.getElementById('ia-reescrito').textContent).then(() => toast('¡Copiado!'));
 }
 
 function iaUsarReescrito() {

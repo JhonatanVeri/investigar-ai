@@ -1,10 +1,12 @@
 // ── PROYECTOS Y DOCUMENTOS ───────────────────────────────────────────────────
 let proyectos = [];
 let documentos = [];
+let errorDocumentos = false;
+const MAX_MARCADOS = 20; // tope de /api/documents/context
 const marcados = new Set();
 
 async function cargarProyectos() {
-  try { proyectos = await pedir('/api/projects'); } catch { return; }
+  try { proyectos = await pedir('/api/projects'); } catch { return toast('No se pudieron cargar los proyectos'); }
   if (proyectoActivo && !proyectos.some(p => p.id === proyectoActivo)) await elegirProyecto(null);
   pintarSelector();
   pintarProyectos();
@@ -25,6 +27,7 @@ async function elegirProyecto(id) {
   currentSessionId = null;
   for (const t in sesionPorPestana) delete sesionPorPestana[t];
   marcados.clear();
+  conversacionAbierta = null;
   for (const tab of ['chat', 'agente', 'hipotesis', 'redactar', 'documentos']) clearMsgs(tab);
   document.getElementById('chat-session-title').textContent = 'Nueva conversación';
   await Promise.all([loadSessions(), loadCitations(), cargarDocumentos()]);
@@ -88,7 +91,9 @@ async function editarProyecto(id = null) {
   f.plantilla.value = '';
   document.getElementById('titulo-proyecto').textContent = p ? 'Editar proyecto' : 'Proyecto nuevo';
   document.getElementById('archivos-proyecto').hidden = !p;
-  document.getElementById('btn-mover').hidden = !p || !conversacionAbierta;
+  if (currentTab !== 'proyectos') conversacionAbierta = currentSessionId;
+  // una conversación borrada o de otra vista ya no se ofrece
+  document.getElementById('btn-mover').hidden = !p || !sessions.some(s => s.id === conversacionAbierta);
   openModal('proyectos');
   if (p) await pintarArchivos();
 }
@@ -106,12 +111,17 @@ async function guardarProyecto(e) {
     else closeModal('proyectos');
   } catch (err) { toast('' + err.message); }
 }
+guardarProyecto = sinRepetir(guardarProyecto);
 
 async function pintarArchivos() {
   const id = editando;
-  let lista = [];
+  let lista;
   try { lista = await pedir(`/api/documents?project_id=${id}`); } catch {}
   if (id !== editando) return;
+  if (!lista) {
+    document.getElementById('lista-archivos').innerHTML = avisoCarga('los archivos', 'pintarArchivos');
+    return;
+  }
   document.getElementById('lista-archivos').innerHTML = lista.map(d => `<div class="fila-proyecto">
     <span>${escapeHtml(d.name)}</span><small>${Number(d.words)} palabras</small>
     <button type="button" class="arxiv-btn" onclick="quitarArchivo(${Number(d.id)})">Eliminar</button>
@@ -148,13 +158,23 @@ async function moverConversacion() {
 
 // ── Documentos ──
 async function cargarDocumentos() {
-  try { documentos = await pedir(conProyecto('/api/documents')); } catch { documentos = []; }
+  try {
+    documentos = await pedir(conProyecto('/api/documents'));
+    errorDocumentos = false;
+  } catch {
+    errorDocumentos = true;
+    return pintarDocumentos();
+  }
   for (const id of [...marcados]) if (!documentos.some(d => d.id === id)) marcados.delete(id);
   pintarDocumentos();
 }
 
 function pintarDocumentos() {
   const caja = document.getElementById('lista-documentos');
+  if (errorDocumentos) {
+    caja.innerHTML = avisoCarga('los documentos', 'cargarDocumentos');
+    return;
+  }
   caja.innerHTML = documentos.map(d => `<label class="doc-chip">
     <input type="checkbox" ${marcados.has(d.id) ? 'checked' : ''} onchange="marcarDocumento(${Number(d.id)}, this.checked)">
     <span>${escapeHtml(d.name)}</span><small>${Number(d.words)} palabras</small>
@@ -163,6 +183,10 @@ function pintarDocumentos() {
 }
 
 function marcarDocumento(id, si) {
+  if (si && marcados.size >= MAX_MARCADOS) {
+    toast(`Máximo ${MAX_MARCADOS} documentos por pregunta`);
+    return pintarDocumentos();
+  }
   si ? marcados.add(id) : marcados.delete(id);
 }
 
@@ -187,7 +211,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
       const r = await fetch('/api/documents', { method: 'POST', body: datos });
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status);
-      if (proyecto === proyectoActivo) marcados.add(d.id);
+      if (proyecto === proyectoActivo && marcados.size < MAX_MARCADOS) marcados.add(d.id);
     } catch (e) { toast(`${archivo.name}: ${e.message}`); }
     marcarSubida(null);
     await Promise.all([cargarDocumentos(), cargarProyectos()]); // cada archivo aparece al terminar
