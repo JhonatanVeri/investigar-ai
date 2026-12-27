@@ -57,7 +57,9 @@ def _revisar_detalles(ref: str, hallado: dict) -> list[str]:
     revistas = hallado.get("revistas", [])
     if revistas:
         claves = {p[:4] for r in revistas for p in _palabras(r) if p not in _VACIAS and len(p) > 2}
-        if claves and not claves & {p[:4] for p in _palabras(ref)}:
+        # el DOI y las direcciones suelen contener el nombre de la revista: no cuentan
+        texto = re.sub(r"https?://\S+", " ", DOI.sub(" ", ref))
+        if claves and not claves & {p[:4] for p in _palabras(texto)}:
             difs.append(f"la publicación registrada es «{revistas[0]}»")
     if escrito and hallado.get("volumen") and escrito != hallado["volumen"]:
         difs.append(f"el volumen registrado es {hallado['volumen']}")
