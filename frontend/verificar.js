@@ -1,13 +1,16 @@
 // ── VERIFICADOR DE REFERENCIAS ───────────────────────────────────────────────
 const VER_ESTADOS = {
-  encontrada:    ['Encontrada', '#16a34a'],
+  encontrada:    ['Existe (comprueba los detalles en la fuente)', '#16a34a'],
   revisar:       ['Revisar', '#d97706'],
   no_encontrada: ['No encontrada', '#dc2626'],
   error:         ['Sin consultar', '#6b7280']
 };
 
 async function verificarReferencias() {
-  const referencias = document.getElementById('ver-texto').value.split('\n').map(l => l.trim()).filter(l => l.length > 15);
+  const lineas = document.getElementById('ver-texto').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const referencias = lineas.filter(l => l.length > 15);
+  const omitidas = lineas.length - referencias.length;
+  if (omitidas) toast(`Se omitieron ${omitidas} líneas muy cortas: cada referencia va completa en una sola línea`);
   if (!referencias.length) return toast('Pega las referencias, una por línea');
   if (referencias.length > 30) return toast('Máximo 30 referencias por tanda');
 

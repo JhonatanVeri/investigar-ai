@@ -25,9 +25,49 @@ def _palabras(texto: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", plano)
 
 
-def comparar(ref: str, titulo: str, apellido: str, anio: int | None) -> tuple[str, list[str]]:
+_MAYUS = r"A-ZÁÉÍÓÚÑÄËÏÖÜÇ"
+_APELLIDO = rf"[{_MAYUS}][\w'’\-]+(?:\s+[{_MAYUS}][\w'’\-]+)*"
+_INICIALES = rf"(?:[{_MAYUS}]\.[\s\-]*)+"
+_VACIAS = {"the", "of", "on", "in", "and", "for", "de", "la", "el", "en", "revista", "journal", "proceedings",
+           "international", "conference", "transactions"}
+
+
+def autores_escritos(ref: str) -> list[str]:
+    """Apellidos que la referencia atribuye al trabajo (formato APA o IEEE)."""
+    corte = re.search(r"\(\s*(?:19|20)\d{2}|[\"“«]", ref)
+    if not corte:
+        return []
+    inicio = ref[:corte.start()]
+    apa = re.findall(rf"({_APELLIDO}),\s*{_INICIALES}", inicio)
+    return apa or re.findall(rf"{_INICIALES}\s*({_APELLIDO})", inicio)
+
+
+def _revisar_detalles(ref: str, hallado: dict) -> list[str]:
+    """Coautores, revista y volumen que no cuadran con el registro."""
+    difs = []
+    registrados = {p for a in hallado.get("autores", []) for p in _palabras(a)}
+    if registrados:
+        ajenos = [a for a in autores_escritos(ref) if not set(_palabras(a)) & registrados]
+        if ajenos:
+            difs.append("autores que no figuran en el registro: " + ", ".join(ajenos))
+    volumen = re.search(r"\bvol\.?\s*(\d+)|\b(\d+)\s*\(\d+\)", ref, re.I)
+    escrito = volumen and (volumen[1] or volumen[2])
+    revistas = hallado.get("revistas", [])
+    if revistas:
+        claves = {p[:4] for r in revistas for p in _palabras(r) if p not in _VACIAS and len(p) > 2}
+        if claves and not claves & {p[:4] for p in _palabras(ref)}:
+            difs.append(f"la publicación registrada es «{revistas[0]}»")
+    if escrito and hallado.get("volumen") and escrito != hallado["volumen"]:
+        difs.append(f"el volumen registrado es {hallado['volumen']}")
+    if escrito and hallado.get("arxiv"):
+        difs.append("arXiv no registra revista ni volumen: compruébalos aparte")
+    return difs
+
+
+def comparar(ref: str, hallado: dict) -> tuple[str, list[str]]:
     """Devuelve (estado, diferencias) entre la referencia escrita y el registro hallado."""
-    en_ref, t = _palabras(ref), _palabras(titulo)
+    en_ref, t = _palabras(ref), _palabras(hallado["titulo"])
+    apellido, anio = hallado["apellido"], hallado["anio"]
     if not t:
         return "no_encontrada", []
     if len(t) < 4:  # títulos cortos: deben aparecer seguidos
@@ -47,6 +87,7 @@ def comparar(ref: str, titulo: str, apellido: str, anio: int | None) -> tuple[st
     anios = [int(a) for a in re.findall(r"\b(?:19|20)\d{2}\b", DOI.sub(" ", ARXIV.sub(" ", ref)))]
     if anio and anios and all(abs(a - anio) > 1 for a in anios):
         difs.append(f"el año registrado es {anio}")
+    difs += _revisar_detalles(ref, hallado)
     return ("revisar" if difs else "encontrada"), difs
 
 
@@ -56,6 +97,9 @@ def _de_crossref(item: dict) -> dict:
     return {
         "titulo": (item.get("title") or [""])[0],
         "apellido": autores[0].get("family", ""),
+        "autores": [a.get("family") or a.get("name", "") for a in item.get("author") or []],
+        "revistas": (item.get("container-title") or []) + (item.get("short-container-title") or []),
+        "volumen": str(item.get("volume") or ""),
         "anio": partes[0][0] if partes[0] else None,
         "url": f"https://doi.org/{item['DOI']}" if item.get("DOI") else "",
     }
@@ -78,10 +122,12 @@ async def _verificar(client: httpx.AsyncClient, ref: str) -> dict:
             e = ET.fromstring(r.text).find(f"{ATOM}entry")
             if e is None or e.find(f"{ATOM}published") is None:
                 return _resultado(ref, "no_encontrada", "ese ID de arXiv no existe")
-            autor = e.findtext(f"{ATOM}author/{ATOM}name", "")
+            autores = [a.text or "" for a in e.findall(f"{ATOM}author/{ATOM}name")]
             candidatos = [{
                 "titulo": " ".join(e.findtext(f"{ATOM}title", "").split()),
-                "apellido": autor.split()[-1] if autor else "",
+                "apellido": autores[0].split()[-1] if autores else "",
+                "autores": autores,
+                "arxiv": True,
                 "anio": None,  # las versiones publicadas suelen tener otro año
                 "url": f"https://arxiv.org/abs/{arxiv[1]}",
             }]
@@ -100,7 +146,7 @@ async def _verificar(client: httpx.AsyncClient, ref: str) -> dict:
         return _resultado(ref, "error", "no se pudo consultar; intenta de nuevo")
 
     orden = {"encontrada": 0, "revisar": 1, "no_encontrada": 2}
-    evaluados = [(comparar(ref, c["titulo"], c["apellido"], c["anio"]), c) for c in candidatos]
+    evaluados = [(comparar(ref, c), c) for c in candidatos]
     if not evaluados:
         return _resultado(ref, "no_encontrada")
     (estado, difs), mejor = min(evaluados, key=lambda x: (orden[x[0][0]], len(x[0][1])))

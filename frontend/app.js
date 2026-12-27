@@ -886,22 +886,39 @@ function analyzeArxivById(arxivId) {
 }
 
 // ── CITATIONS ─────────────────────────────────────────────────────────────────
+// Separa nombres y apellido. Las partículas (van, de, del...) van con el apellido; un apellido
+// compuesto sin partícula no se puede adivinar, por eso la cita se puede corregir antes de guardar.
+function partesAutor(a) {
+  const partes = a.trim().split(/\s+/).filter(Boolean);
+  let corte = partes.findIndex((p, i) => i > 0 && /^(van|von|de|del|da|di|la|le)$/i.test(p));
+  if (corte < 0) corte = partes.length - 1;
+  const iniciales = partes.slice(0, corte).map(n => n.split('-').filter(Boolean).map(x => x[0].toUpperCase() + '.').join('-')).join(' ');
+  return { apellido: partes.slice(corte).join(' '), iniciales };
+}
+
 function formatAuthorAPA(a) {
-  const parts = a.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return '';
-  if (parts.length === 1) return parts[0];
-  const last = parts[parts.length - 1];
-  const inits = parts.slice(0, -1).map(n => n[0].toUpperCase() + '.').join(' ');
-  return `${last}, ${inits}`;
+  const { apellido, iniciales } = partesAutor(a);
+  return iniciales ? `${apellido}, ${iniciales}` : apellido;
 }
 
 function formatAuthorIEEE(a) {
-  const parts = a.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return '';
-  if (parts.length === 1) return parts[0];
-  const last = parts[parts.length - 1];
-  const inits = parts.slice(0, -1).map(n => n[0].toUpperCase() + '.').join(' ');
-  return `${inits} ${last}`;
+  const { apellido, iniciales } = partesAutor(a);
+  return iniciales ? `${iniciales} ${apellido}` : apellido;
+}
+
+// APA 7: "&" solo antes del último; con más de 20, los 19 primeros, puntos suspensivos y el último
+function listaAPA(autores) {
+  const n = autores.map(formatAuthorAPA);
+  if (n.length < 2) return n[0] || '';
+  if (n.length > 20) return `${n.slice(0, 19).join(', ')}, ... ${n.at(-1)}`;
+  return `${n.slice(0, -1).join(', ')}, & ${n.at(-1)}`;
+}
+
+// IEEE: con más de seis, el primero y "et al."
+function listaIEEE(autores) {
+  const n = autores.map(formatAuthorIEEE);
+  if (n.length > 6) return `${n[0]} et al.`;
+  return n.length < 3 ? n.join(' and ') : `${n.slice(0, -1).join(', ')}, and ${n.at(-1)}`;
 }
 
 function openCiteModalById(arxivId) {
@@ -912,8 +929,9 @@ function openCiteModalById(arxivId) {
   const { title, authorList, year } = paper;
   const authors = authorList && authorList.length ? authorList : [paper.authors];
 
-  const apa = `${authors.map(formatAuthorAPA).join(', & ')} (${year}). ${title}. arXiv. https://arxiv.org/abs/${arxivId}`;
-  const ieee = `${authors.length <= 6 ? authors.map(formatAuthorIEEE).join(', ') : authors.slice(0, 6).map(formatAuthorIEEE).join(', ') + ' et al.'}, "${title}," arXiv:${arxivId}, ${year}.`;
+  const autoresAPA = listaAPA(authors).replace(/\.?$/, '.');
+  const apa = `${autoresAPA} (${year}). ${title}. arXiv. https://arxiv.org/abs/${arxivId}`;
+  const ieee = `${listaIEEE(authors)}, "${title}," arXiv:${arxivId}, ${year}.`;
 
   currentCiteData._apa  = apa;
   currentCiteData._ieee = ieee;
@@ -945,8 +963,8 @@ async function saveCitation() {
   if (!currentCiteData) return;
   const data = {
     title: currentCiteData.title,
-    apa: currentCiteData._apa,
-    ieee: currentCiteData._ieee,
+    apa: document.getElementById('cite-box-apa').textContent.trim() || currentCiteData._apa,
+    ieee: document.getElementById('cite-box-ieee').textContent.trim() || currentCiteData._ieee,
     arxiv_id: currentCiteData.arxivId || null
   };
   let saved;
