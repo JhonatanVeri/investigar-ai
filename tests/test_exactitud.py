@@ -64,3 +64,9 @@ def test_validaciones(admin):
     assert admin.delete("/api/citations/1766800000000").status_code == 422
     assert admin.post("/api/sessions", json={"tab": "x\"]"}).status_code == 422
     assert admin.delete("/api/sessions/999").status_code == 404
+
+
+def test_el_doi_no_cuenta_como_nombre_de_revista():
+    registro = {**REGISTRO, "revistas": ["Nature"], "volumen": ""}
+    ref = "Vaswani, A. (2017). Attention is all you need. Revista Falsa. https://doi.org/10.1038/nature14539"
+    assert comparar(ref, registro) == ("revisar", ["la publicación registrada es «Nature»"])
