@@ -24,7 +24,7 @@ async def buscar(q: str = Query(min_length=1, max_length=300),
                 "search_query": consulta, "start": 0, "max_results": 10,
                 "sortBy": "relevance", "sortOrder": "descending"})
     except httpx.HTTPError:
-        raise HTTPException(502, "arXiv no respondió")
+        raise HTTPException(502, "arXiv no respondió") from None
     if r.status_code != 200:
         raise HTTPException(502, f"arXiv respondió con código {r.status_code}; espera un momento")
     return Response(r.content, media_type="application/xml")

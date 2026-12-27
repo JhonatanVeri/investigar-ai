@@ -39,8 +39,13 @@ async def create_tables():
         await conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS sources JSON"))
         for columna in ("is_admin BOOLEAN NOT NULL DEFAULT FALSE",
                         "active BOOLEAN NOT NULL DEFAULT TRUE",
-                        "last_login TIMESTAMPTZ"):
+                        "last_login TIMESTAMPTZ",
+                        "session_version INTEGER NOT NULL DEFAULT 0"):
             await conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {columna}"))
+        # create_all tampoco agrega índices a tablas que ya existían
+        for tabla, columna in (("messages", "session_id"), ("sessions", "project_id"),
+                               ("documents", "project_id"), ("citations", "project_id")):
+            await conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_{columna} ON {tabla} ({columna})"))
         # si ya había cuentas y ninguna administra, lo es la primera
         await conn.execute(text(
             "UPDATE users SET is_admin = TRUE WHERE id = (SELECT min(id) FROM users) "

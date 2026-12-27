@@ -68,6 +68,7 @@ async function loadKeys() {
   try {
     const r = await fetch('/config', { signal: AbortSignal.timeout(2000) });
     if (r.ok) servidor = await r.json();
+    else if (r.status === 401) return; // sin sesión: primero se inicia sesión
   } catch {}
   geminiKey = sessionStorage.getItem('ra_gk')  || (servidor.gemini ? EN_SERVIDOR : '');
   groqKey   = sessionStorage.getItem('ra_grk') || (servidor.groq   ? EN_SERVIDOR : '');
@@ -133,7 +134,9 @@ function openModal(id) {
     if (groqInput) groqInput.value = groqKey === EN_SERVIDOR ? '' : groqKey;
   }
   const modal = document.getElementById('modal-' + id);
-  if (modal) modal.classList.add('open');
+  if (!modal) return;
+  modal.classList.add('open');
+  modal.querySelector('input:not([hidden]), textarea, button')?.focus();
 }
 
 function closeModal(id) {
@@ -153,6 +156,18 @@ function saveKeys() {
   closeModal('config');
   toast('API Keys guardadas');
 }
+
+// Las ventanas se cierran con Esc o pulsando fuera; el historial se puede abrir con el teclado
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') [...document.querySelectorAll('.overlay.open')].pop()?.classList.remove('open');
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.session-item')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+document.addEventListener('mousedown', e => {
+  if (e.target.classList?.contains('overlay')) e.target.classList.remove('open');
+});
 
 // ── SESSIONS (REST API) ───────────────────────────────────────────────────────
 async function loadSessions() {
@@ -179,7 +194,7 @@ const avisoCarga = (que, accion) =>
   `<div class="sidebar-empty">No se pudieron cargar ${que}.<br><button type="button" class="arxiv-btn" onclick="${accion}()">Reintentar</button></div>`;
 
 async function apiCreateSession(tab, title) {
-  const r = await fetch('/api/sessions/', {
+  const r = await fetch('/api/sessions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tab, title, project_id: proyectoActivo })
@@ -227,7 +242,7 @@ function renderSessions() {
     return;
   }
   container.innerHTML = tabSessions.map(s => `
-    <div class="session-item ${s.id === currentSessionId ? 'active' : ''}" onclick="restoreSession(${s.id})">
+    <div class="session-item ${s.id === currentSessionId ? 'active' : ''}" role="button" tabindex="0" onclick="restoreSession(${s.id})">
       <div class="session-icon">${iconoDe(s.tab || 'chat')}</div>
       <div class="session-text">
         <div class="session-name">${escapeHtml(s.title || 'Sesión')}</div>
@@ -496,9 +511,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText,
     }
   }
 
-  const sources = (candidate?.groundingMetadata?.groundingChunks || [])
-    .filter(c => /^https?:\/\//i.test(c.web?.uri || ''))
-    .map(c => ({ uri: c.web.uri, title: c.web.title || c.web.uri }));
+  const sources = fuentesGemini(candidate);
 
   return cerrarRespuesta(text, sources, candidate?.finishReason, useSearch);
 }
@@ -696,15 +709,7 @@ async function runAgent() {
     historia.push(turno);
     await apiAddMessage(sesion, 'user', objective);
 
-    const steps = [
-      'Consultando fuentes de información...',
-      'Analizando delimitación del objetivo...',
-      'Explorando estado del arte y papers...',
-      'Detectando vacíos y áreas de oportunidad...',
-      'Formulando hipótesis comprobables...',
-      'Redactando reporte de investigación...'
-    ];
-    if (vigente()) stepEls = steps.map(s => addAgentStep(s));
+    if (vigente()) stepEls = [addAgentStep('Generando el reporte...')];
     vivo = respuestaEnVivo('agente', 'agent', vigente);
     const sys = SP.agente + await contextoProyecto(sesion, objective);
     const result = await callAI(sys, historia, pdfData.agente?.base64, true, vivo.escribir);
@@ -769,13 +774,8 @@ async function runGeminiSearch() {
 
     lastDeepSearchResult = { query, text: result.text, sources: result.sources || [] };
 
-    let sourcesHtml = '';
-    if (result.sources?.length) {
-      sourcesHtml = `<div class="msg-sources" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">
-        <div class="msg-source-label">${icono('web')} Fuentes (${result.sources.length})</div>
-        ${result.sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(getDomain(s.uri))}</a>`).join('')}
-      </div>`;
-    }
+    const sourcesHtml = result.sources?.length
+      ? `<div class="msg-sources" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">${chipsFuentes(result.sources)}</div>` : '';
 
     results.innerHTML = `<div class="arxiv-card">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
@@ -857,6 +857,7 @@ async function searchArxiv() {
       const authors   = Array.from(e.querySelectorAll('author name')).map(a => a.textContent.trim());
       const authorStr = authors.length > 3 ? authors.slice(0, 3).join(', ') + ' et al.' : authors.join(', ') || 'Varios autores';
       const year      = published.substring(0, 4) || new Date().getFullYear().toString();
+      if (!/^[\w./-]+$/.test(arxivId)) return; // va dentro de un enlace y de un onclick
 
       arxivCache[arxivId] = {
         title,
@@ -871,7 +872,7 @@ async function searchArxiv() {
 
       cardsHtml += `<div class="arxiv-card">
         <div class="arxiv-card-title">${escapeHtml(title)}</div>
-        <div class="arxiv-card-meta"><span>${icono('persona')} ${escapeHtml(authorStr)}</span><span>${icono('calendario')} ${published}</span></div>
+        <div class="arxiv-card-meta"><span>${icono('persona')} ${escapeHtml(authorStr)}</span><span>${icono('calendario')} ${escapeHtml(published)}</span></div>
         <div class="arxiv-card-abstract">${escapeHtml(summary.length > 280 ? summary.substring(0, 280) + '...' : summary)}</div>
         <div class="arxiv-card-actions">
           <a href="https://arxiv.org/abs/${arxivId}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button class="arxiv-btn">${icono('enlace')} Ver</button></a>
@@ -1039,14 +1040,6 @@ function copyAllCitations(fmt) {
   copiar(savedCitations.map((c, i) => `[${i + 1}] ${c[fmt]}`).join('\n\n')).then(() => toast(`Citas ${fmt.toUpperCase()} copiadas`));
 }
 
-function exportCitationsTXT() {
-  if (!savedCitations.length) {
-    toast('No hay citas para exportar');
-    return;
-  }
-  downloadFile('referencias.txt', ['=== APA ===\n', ...savedCitations.map((c, i) => `[${i + 1}] ${c.apa}`), '\n=== IEEE ===\n', ...savedCitations.map((c, i) => `[${i + 1}] ${c.ieee}`)].join('\n'));
-}
-
 async function clearCitationsAll() {
   if (!savedCitations.length) return;
   if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar todas las citas guardadas?', aceptar: 'Eliminar' })) return;
@@ -1174,8 +1167,13 @@ function addSources(msgDiv, sources) {
   if (!bubble) return;
   const div = document.createElement('div');
   div.className = 'msg-sources';
-  div.innerHTML = `<div class="msg-source-label">${icono('web')} Fuentes (${sources.length})</div>${sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(getDomain(s.uri))}</a>`).join('')}`;
+  div.innerHTML = chipsFuentes(sources);
   bubble.appendChild(div);
+}
+
+function chipsFuentes(fuentes) {
+  return `<div class="msg-source-label">${icono('web')} Fuentes (${fuentes.length})</div>` + fuentes.map(s =>
+    `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="source-chip">${icono('enlace')} ${escapeHtml(getDomain(s.uri))}</a>`).join('');
 }
 
 function getDomain(url) {
@@ -1334,21 +1332,6 @@ function exportDeepSearch() {
   downloadFile(`investigar_deepsearch_${Date.now()}.md`, `# ${r.query}\n\n${r.text}${fuentes}\n`);
 }
 
-function exportTXT(tab) {
-  const lines = [];
-  const container = document.getElementById('msgs-' + tab);
-  if (!container) return;
-  container.querySelectorAll('.msg').forEach(m => {
-    const text = m.querySelector('.msg-bubble')?.innerText || '';
-    lines.push((m.classList.contains('user') ? '[TÚ]\n' : '[AI]\n') + text + '\n');
-  });
-  if (!lines.length) {
-    toast('No hay mensajes para exportar');
-    return;
-  }
-  downloadFile(`investigar_${tab}_${Date.now()}.txt`, lines.join('\n' + '─'.repeat(50) + '\n\n'));
-}
-
 function copyAll(tab) {
   const lines = [];
   const container = document.getElementById('msgs-' + tab);
@@ -1369,6 +1352,7 @@ function downloadFile(name, content) {
   a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
   a.download = name;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function switchTab(tab) {

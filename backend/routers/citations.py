@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime
@@ -29,12 +29,10 @@ class CitationSchema(BaseModel):
     arxiv_id: str | None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 @router.get("", response_model=list[CitationSchema])
-@router.get("/", response_model=list[CitationSchema], include_in_schema=False)
 async def list_citations(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     q = select(Citation).where(Citation.user_id == user.id).order_by(Citation.created_at.desc())
@@ -45,7 +43,6 @@ async def list_citations(project_id: int | None = None, db: AsyncSession = Depen
 
 
 @router.post("", response_model=CitationSchema, status_code=201)
-@router.post("/", response_model=CitationSchema, status_code=201, include_in_schema=False)
 async def create_citation(data: CitationCreate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     await proyecto_propio(db, data.project_id, user)
@@ -57,18 +54,15 @@ async def create_citation(data: CitationCreate, db: AsyncSession = Depends(get_d
 
 
 @router.delete("/{citation_id}", status_code=204)
-@router.delete("/{citation_id}/", status_code=204, include_in_schema=False)
 async def delete_citation(citation_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
-    result = await db.execute(select(Citation).where(Citation.id == citation_id, Citation.user_id == user.id))
-    if not result.scalar_one_or_none():
+    borradas = await db.execute(delete(Citation).where(Citation.id == citation_id, Citation.user_id == user.id))
+    if not borradas.rowcount:
         raise HTTPException(status_code=404, detail="Cita no encontrada")
-    await db.execute(delete(Citation).where(Citation.id == citation_id, Citation.user_id == user.id))
     await db.commit()
 
 
 @router.delete("", status_code=204)
-@router.delete("/", status_code=204, include_in_schema=False)
 async def clear_citations(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     q = delete(Citation).where(Citation.user_id == user.id)

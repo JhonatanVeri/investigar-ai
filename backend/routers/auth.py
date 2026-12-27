@@ -1,3 +1,4 @@
+import asyncio
 import time
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -98,7 +99,7 @@ async def login(data: Credenciales, request: Request, response: Response,
     _fallos[por_ip] = todos + [ahora]
     usuario = await db.scalar(select(User).where(User.username == data.usuario.strip().lower()))
     # se calcula siempre: el tiempo de respuesta no revela qué usuarios existen
-    valida = coincide(data.clave, usuario.password_hash if usuario else _senuelo())
+    valida = await asyncio.to_thread(coincide, data.clave, usuario.password_hash if usuario else _senuelo())
     if not usuario or not valida:
         raise HTTPException(401, "Usuario o contraseña incorrectos")
     if not usuario.active:
@@ -112,7 +113,12 @@ async def login(data: Credenciales, request: Request, response: Response,
 
 
 @router.post("/logout", dependencies=[Depends(mismo_origen)])
-async def logout(response: Response):
+async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """Cierra la sesión en todos los dispositivos: una copia de la cookie deja de servir."""
+    usuario = await leer_usuario(request, db)
+    if usuario:
+        usuario.session_version += 1
+        await db.commit()
     response.delete_cookie(COOKIE)
     return {"ok": True}
 
@@ -129,12 +135,12 @@ async def cambiar_clave(data: CambioClave, request: Request, response: Response,
     recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
     if len(recientes) >= MAX_INTENTOS:
         raise HTTPException(429, "Demasiados intentos. Espera 5 minutos")
-    if not coincide(data.actual, usuario.password_hash):
+    if not await asyncio.to_thread(coincide, data.actual, usuario.password_hash):
         _fallos[origen] = recientes + [ahora]
         raise HTTPException(400, "La contraseña actual no es correcta")
     validar_clave(data.nueva)
     _fallos.pop(origen, None)
-    usuario.password_hash = cifrar(data.nueva)
+    usuario.password_hash = await asyncio.to_thread(cifrar, data.nueva)
     await db.commit()
     _entrar(response, request, usuario)  # las demás sesiones quedan cerradas
     return {"ok": True}

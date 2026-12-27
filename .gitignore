@@ -10,9 +10,6 @@ venv/
 dist/
 build/
 
-# Alembic
-alembic/versions/
-
 # OS
 .DS_Store
 Thumbs.db

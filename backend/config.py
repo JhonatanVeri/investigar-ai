@@ -1,17 +1,20 @@
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 import re
 from functools import lru_cache
 from pathlib import Path
 
 
 class Settings(BaseSettings):
+    # extra="ignore": un .env antiguo con variables que ya no existen no impide arrancar
+    model_config = SettingsConfigDict(env_file=Path(__file__).resolve().parent.parent / ".env",
+                                      env_file_encoding="utf-8", extra="ignore")
+
     database_url: str
     gemini_api_key: str = ""
     groq_api_key: str = ""
     secret_key: str = "dev-secret"
-    app_env: str = "development"
-    allowed_origins: str = "http://localhost:3000,http://localhost:8080"
+    allowed_origins: str = "http://localhost:8080,http://127.0.0.1:8080"
     allowed_hosts: str = "localhost,127.0.0.1"
     sql_echo: bool = False
     lan_host: str = ""  # lo define start-red.ps1
@@ -54,9 +57,6 @@ class Settings(BaseSettings):
         items = [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
         return items or ["*"]
 
-    class Config:
-        env_file = str(Path(__file__).resolve().parent.parent / ".env")
-        env_file_encoding = "utf-8"
 
 
 @lru_cache

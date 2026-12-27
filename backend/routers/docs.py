@@ -1,4 +1,5 @@
 """Lee PDF/Word/TXT y genera documentos Word con formato APA 7."""
+import asyncio
 import io
 import re
 import unicodedata
@@ -56,7 +57,11 @@ async def leer_paginas(file: UploadFile) -> list[str]:
     datos = await file.read(MAX_BYTES + 1)
     if len(datos) > MAX_BYTES:
         raise HTTPException(413, "El archivo supera 10 MB")
-    nombre = (file.filename or "").lower()
+    # leer un PDF grande es lento: se hace en otro hilo para no detener a los demás
+    return await asyncio.to_thread(_extraer, (file.filename or "").lower(), datos)
+
+
+def _extraer(nombre: str, datos: bytes) -> list[str]:
     try:
         if nombre.endswith(".pdf"):
             lector = PdfReader(io.BytesIO(datos))
@@ -76,8 +81,8 @@ async def leer_paginas(file: UploadFile) -> list[str]:
             raise HTTPException(415, "Usa un archivo PDF, DOCX o TXT")
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(422, "No se pudo leer el archivo (¿dañado o con contraseña?)")
+    except Exception as e:
+        raise HTTPException(422, "No se pudo leer el archivo (¿dañado o con contraseña?)") from e
     paginas = [p.replace("\x00", "") for p in paginas]  # PostgreSQL no admite el byte nulo
     if not any(p.strip() for p in paginas):
         raise SinTexto()
@@ -203,7 +208,7 @@ async def export(data: ExportRequest):
     if not data.markdown.strip() and not data.referencias:
         raise HTTPException(400, "No hay contenido para exportar")
     return Response(
-        construir(data.markdown, data.referencias),
+        await asyncio.to_thread(construir, data.markdown, data.referencias),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": 'attachment; filename="documento.docx"'},
     )

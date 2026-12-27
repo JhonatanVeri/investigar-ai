@@ -56,7 +56,6 @@ python scripts/setup_db.py
 | Variable | Para qué sirve |
 |---|---|
 | `SECRET_KEY` | Firma las sesiones. Con menos de 32 caracteres la app genera una y la guarda en `.secret_key`. |
-| `APP_ENV` | `development` o `production`. Informativo, no cambia lógica crítica. |
 | `ALLOWED_ORIGINS` | Dominios permitidos por CORS, separados por coma (ej: `https://tu-dominio.com`). Si lo dejás vacío, se abre a `*` (cualquier origen), lo cual **no es recomendable en producción**. |
 
 ## 6. Verificar que todo funciona

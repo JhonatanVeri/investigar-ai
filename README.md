@@ -71,7 +71,7 @@ Abre **http://localhost:8080**. La primera cuenta se crea desde ese equipo, es l
 
 ## Copias de seguridad
 
-Se guardan en `../respaldos` (las últimas 14). Contienen conversaciones y contraseñas cifradas: son privadas.
+Se guardan en `../respaldos`: la última de cada uno de los últimos 14 días y de 8 semanas. Contienen conversaciones y contraseñas cifradas: son privadas.
 
 | Acción | Docker | Sin Docker |
 |---|---|---|
@@ -207,6 +207,7 @@ Todo, salvo `/health` y el inicio de sesión, exige haber entrado.
 ## Seguridad
 
 - El `.env` tiene prioridad sobre las variables del sistema y nunca se sube al repositorio.
+- Cerrar sesión la cierra en todos los dispositivos.
 - Cada usuario ve solo sus datos; la app no le muestra al administrador conversaciones ajenas, aunque puede restablecer contraseñas (y con eso entrar en una cuenta) y accede al servidor y a las copias.
 - Los scripts externos llevan `integrity`: al cambiar de versión hay que recalcularlo.
 - `start-red.bat` permite entrar desde el celular en la misma red, **sin cifrar**: solo en redes de confianza.
