@@ -4,7 +4,8 @@ let geminiKey = '', groqKey = '';
 const EN_SERVIDOR = 'servidor';
 let servidor = { gemini: false, groq: false };
 let currentModel = 'gemini-flash-latest';
-let activeProvider = 'gemini';
+let activeProvider = 'gemini';     // el que está respondiendo
+let proveedorElegido = 'gemini';   // el que eligió la persona; un respaldo no lo cambia
 let currentTab = 'chat';
 let currentSessionId = null;
 const sesionPorPestana = {};
@@ -95,6 +96,7 @@ function toggleProvider() {
       openModal('config');
     }
   }
+  proveedorElegido = activeProvider;
   updateBadge();
 }
 
@@ -121,7 +123,7 @@ function saveKeys() {
   sessionStorage.setItem('ra_grk', grk);
   geminiKey = gk  || (servidor.gemini ? EN_SERVIDOR : '');
   groqKey   = grk || (servidor.groq   ? EN_SERVIDOR : '');
-  activeProvider = geminiKey ? 'gemini' : 'groq';
+  activeProvider = proveedorElegido = geminiKey ? 'gemini' : 'groq';
   updateBadge();
   closeModal('config');
   toast('API Keys guardadas');
@@ -325,35 +327,59 @@ async function saveCurrentSession(tab, userMsg) {
 // Con onText la respuesta llega por partes: recibe el texto acumulado
 async function callAI(systemPrompt, messages, pdfBase64 = null, useSearch = false, onText = null) {
   systemPrompt += '\n\nNo uses emojis.';
-  if (activeProvider === 'groq' && groqKey) {
-    return await _callGroq(systemPrompt, messages, onText);
+  // Solo Gemini puede leer PDF y buscar en la web: sin él se avisa, nunca se responde "como si"
+  const soloGemini = pdfBase64 ? 'leer el PDF adjunto' : useSearch ? 'buscar en la web' : '';
+  if (soloGemini) {
+    if (!geminiKey) throw new Error(`Para ${soloGemini} se necesita una clave de Gemini. Groq no puede hacerlo.`);
+    if (proveedorElegido === 'groq') toast(`Para ${soloGemini} se usa Gemini`);
+    activeProvider = 'gemini';
+    updateBadge();
+    try {
+      return await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText);
+    } catch (err) {
+      if (err.estado === 401) mostrarLogin(false);
+      if (err.propio) throw err;
+      throw new Error(`No se pudo ${soloGemini} con Gemini (${err.message}). No se usó Groq porque no puede hacerlo; intenta de nuevo.`);
+    }
   }
 
-  if (geminiKey) {
+  if (geminiKey && !(proveedorElegido === 'groq' && groqKey)) {
+    activeProvider = 'gemini';
+    updateBadge();
     try {
-      const r = await _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText);
-      activeProvider = 'gemini';
-      updateBadge();
-      return r;
+      return await _callGemini(systemPrompt, messages, null, false, onText);
     } catch (err) {
       console.warn('Gemini no disponible:', err.message);
-      if (groqKey) {
-        toast('Gemini saturado: usando Groq automáticamente');
-        activeProvider = 'groq';
-        updateBadge();
-        return await _callGroq(systemPrompt, messages, onText);
-      }
-      throw err;
+      // sesión vencida, límite diario o petición rechazada por la app: Groq no lo arregla
+      if (err.estado === 401) mostrarLogin(false);
+      if (err.propio || !groqKey) throw err;
+      toast('Gemini no respondió: responde Groq');
     }
-  } else if (groqKey) {
-    activeProvider = 'groq';
-    updateBadge();
-    return await _callGroq(systemPrompt, messages, onText);
-  } else {
+  }
+  if (!groqKey) {
     openModal('config');
     throw new Error('Configura al menos una API Key (Gemini o Groq)');
   }
+  activeProvider = 'groq';
+  updateBadge();
+  try {
+    return await _callGroq(systemPrompt, messages, onText);
+  } catch (err) {
+    if (err.estado === 401) mostrarLogin(false);
+    throw err;
+  }
 }
+
+// propio: el error lo dio esta app (campo detail), no el proveedor
+function errorIA(r, d) {
+  const propio = typeof d.detail === 'string';
+  const e = new Error(propio ? d.detail : `${r.status}: ${d.error?.message || r.statusText || 'error del proveedor'}`);
+  e.estado = r.status;
+  e.propio = propio;
+  return e;
+}
+
+const AVISO_SIN_FUENTES = '\n\n> Aviso: esta respuesta llegó sin fuentes web. Verifica los datos y las referencias antes de usarlos.';
 
 function cabecerasIA(key) {
   const h = { 'Content-Type': 'application/json' };
@@ -418,6 +444,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
       if (text) onText(text);
     });
     if (!text) throw new Error('El modelo no devolvió texto');
+    if (useSearch && !sources.length) text += AVISO_SIN_FUENTES;
     return { text, sources };
   }
 
@@ -428,10 +455,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
     d = { error: { message: `Servidor de Gemini ocupado (${r.status} ${r.statusText || 'High Demand'})` } };
   }
 
-  if (!r.ok) {
-    const errorMsg = d.error?.message || d.detail || r.statusText || `Código ${r.status}`;
-    throw new Error(`${r.status}: ${errorMsg}`);
-  }
+  if (!r.ok) throw errorIA(r, d);
 
   const candidate = d.candidates?.[0];
   let text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
@@ -447,6 +471,7 @@ async function _callGemini(systemPrompt, messages, pdfBase64, useSearch, onText)
     .filter(c => /^https?:\/\//i.test(c.web?.uri || ''))
     .map(c => ({ uri: c.web.uri, title: c.web.title || c.web.uri }));
 
+  if (useSearch && !sources.length) text += AVISO_SIN_FUENTES;
   return { text, sources };
 }
 
@@ -480,10 +505,11 @@ async function _callGroq(systemPrompt, messages, onText) {
         return { text, sources: [] };
       }
       const d = await r.json();
-      if (d.error || !r.ok) throw new Error(d.error?.message || d.detail || `Error ${r.status}`);
+      if (d.error || !r.ok) throw errorIA(r, d);
       groqModelIndex = (groqModelIndex + i) % GROQ_MODELS.length;
       return { text: d.choices?.[0]?.message?.content || '', sources: [] };
     } catch (err) {
+      if (err.propio) throw err; // probar otro modelo no cambia un límite o una sesión vencida
       lastErr = err;
     }
   }
@@ -584,6 +610,7 @@ async function sendMessage(tab) {
   } catch (e) {
     removeTyping(tab);
     vivo.descartar();
+    if (pdf) adjuntarPDF(tab, pdf);
     appendMsg(tab, 'ai', `**Error al consultar IA:** ${e.message}`, true);
   }
 
@@ -625,10 +652,10 @@ async function runAgent() {
   ];
   const stepEls = steps.map(s => addAgentStep(s));
   const vivo = respuestaEnVivo('agente', 'agent');
+  const pdf = pdfData['agente'];
+  removePDF('agente');
 
   try {
-    const pdf = pdfData['agente'];
-    removePDF('agente');
     const sys = SP.agente + await contextoProyecto(sesion, objective);
     const result = await callAI(sys, histories.agente, pdf?.base64, true, vivo.escribir);
 
@@ -645,6 +672,7 @@ async function runAgent() {
   } catch (e) {
     stepEls.forEach(el => { el.className = 'agent-step error'; });
     vivo.descartar();
+    if (pdf) adjuntarPDF('agente', pdf);
     appendMsg('agente', 'ai', `**Error en el agente:** ${e.message}`, true);
   }
 
@@ -1145,12 +1173,16 @@ function handlePDF(event, tab) {
   if (!file) return;
   const r = new FileReader();
   r.onload = e => {
-    pdfData[tab] = { base64: e.target.result.split(',')[1], name: file.name };
-    const chip = document.getElementById('pdf-chip-' + tab);
-    if (chip) chip.innerHTML = `<div class="pdf-chip">${icono('word')} ${escapeHtml(file.name)}<span class="pdf-chip-remove" onclick="removePDF('${tab}')">×</span></div>`;
+    adjuntarPDF(tab, { base64: e.target.result.split(',')[1], name: file.name });
   };
   r.readAsDataURL(file);
   event.target.value = '';
+}
+
+function adjuntarPDF(tab, pdf) {
+  pdfData[tab] = pdf;
+  const chip = document.getElementById('pdf-chip-' + tab);
+  if (chip) chip.innerHTML = `<div class="pdf-chip">${icono('word')} ${escapeHtml(pdf.name)}<span class="pdf-chip-remove" onclick="removePDF('${tab}')">×</span></div>`;
 }
 
 function removePDF(tab) {

@@ -20,16 +20,16 @@ const PASOS = [
 ];
 
 const PREGUNTAS = [
-  ['¿Qué pasa con lo que escribo y subo?', 'Tus conversaciones y archivos se guardan en la base de datos de esta instalación. Para responder, el texto de tus preguntas y de los archivos usados se envía a Google (Gemini) o a Groq. No subas datos que no puedas compartir con ellos.'],
+  ['¿Qué pasa con lo que escribo y subo?', 'Tus conversaciones y archivos se guardan en la base de datos de esta instalación. Para responder, el texto de tus preguntas y de los archivos usados se envía a Google (Gemini) o a Groq. No subas datos que no puedas compartir con ellos. El administrador no ve tus conversaciones desde la app, pero puede restablecer tu contraseña y tiene acceso al servidor y a las copias de seguridad.'],
   ['¿Puedo confiar en las citas que da la IA?', 'No sin comprobarlas: puede inventar referencias o cambiar autores. En Citas, usa "Verificar referencias" (Crossref y arXiv, máximo 30 por vez) y lee la fuente. Libros, tesis y páginas web pueden no aparecer aunque existan.'],
   ['¿Qué significa el porcentaje del Detector IA?', 'Es una estimación orientativa. No es el puntaje de Turnitin y puede equivocarse, incluso con textos escritos por personas.'],
   ['¿Qué archivos puedo usar en Documentos?', 'PDF, Word y TXT. Cada respuesta indica su fuente y al pulsarla se ve el texto. Los PDF escaneados de hasta 30 páginas se transcriben con Gemini.'],
   ['¿Para qué sirven los proyectos?', 'Reúnen conversaciones, citas y archivos. Sus instrucciones se usan en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos.'],
   ['¿Cómo descargo mi trabajo?', 'Usa el botón Word en Chat, Agente, Hipótesis, Redactar, Documentos o Citas.'],
-  ['¿Qué significa Gemini o Groq arriba a la derecha?', 'Es el proveedor de IA activo y puedes alternarlo. Si Gemini falla o tarda demasiado, responde Groq. Los PDF adjuntos en el chat los analiza Gemini.'],
+  ['¿Qué significa Gemini o Groq arriba a la derecha?', 'Es el proveedor de IA activo y puedes alternarlo. Si Gemini falla o tarda demasiado, responde Groq. Los PDF adjuntos, Deep Search, el Agente y Web Search necesitan Gemini: si no está disponible verás un error en lugar de una respuesta.'],
   ['¿Hay un límite de consultas?', 'Sí, cada usuario tiene un límite diario (200 si no se ha cambiado). El administrador no tiene límite.'],
   ['¿Cómo cambio mi contraseña o qué hago si la olvidé?', 'Pulsa tu nombre y elige Contraseña. Si la olvidaste, pide al administrador que la restablezca. Debe tener al menos 10 caracteres.'],
-  ['¿Cómo creo o desactivo una cuenta?', 'En la sección Usuarios. No puedes leer las conversaciones de otras personas.', 'admin']
+  ['¿Cómo creo o desactivo una cuenta?', 'En la sección Usuarios. No muestra conversaciones, pero al restablecer una contraseña se puede entrar en esa cuenta: hazlo solo si la persona lo pide.', 'admin']
 ];
 
 let esAdmin = false;
