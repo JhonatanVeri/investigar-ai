@@ -22,7 +22,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/investigar_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -42,7 +42,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: mkdir -p ../respaldos && sudo chown 1000:1000 ../respaldos  # la app corre con uid 1000
       - run: docker compose up -d --build --wait
       - name: La app responde y deja crear la primera cuenta
