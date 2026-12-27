@@ -81,6 +81,10 @@ Se guardan en `../respaldos` (las últimas 14). Contienen conversaciones y contr
 
 La copia diaria de Docker necesita Docker Desktop y la app en marcha a esa hora.
 
+**En Linux,** antes del primer arranque: `mkdir -p ../respaldos && sudo chown 1000:1000 ../respaldos` (la aplicación corre sin privilegios).
+
+**Si el administrador olvida su contraseña:** `docker compose exec app python scripts/crear_usuario.py` (sin Docker: `python scripts/crear_usuario.py`).
+
 **Pasar datos de la base local a Docker:** `.\respaldo.ps1 -Local`, levanta Docker y restaura ese archivo **antes** de crear la cuenta.
 
 ---

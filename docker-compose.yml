@@ -4,6 +4,7 @@ name: investigar
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: investigar_ai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-investigar}  # la base no se publica fuera de Docker
@@ -16,6 +17,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     env_file:
       - path: .env        # claves de Gemini y Groq
         required: false

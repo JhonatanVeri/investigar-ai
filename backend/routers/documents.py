@@ -17,6 +17,7 @@ from backend.models import Document, User
 from backend.routers.docs import SinTexto, leer_paginas, paginas_vacias
 from backend.routers.projects import proyecto_propio
 from backend.routers.verify import _palabras
+from backend.tipos import Id
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 MAX_DOCUMENTOS, MAX_TEXTO = 50, 2_000_000
@@ -79,6 +80,8 @@ async def pagina(nombre: str, pagina: int = 1, db: AsyncSession = Depends(get_db
 async def subir(file: UploadFile = File(...), project_id: int | None = Form(None),
                 db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
     await proyecto_propio(db, project_id, user)
+    # subidas simultáneas de la misma persona se cuentan una tras otra
+    await db.execute(select(func.pg_advisory_xact_lock(user.id)))
     total = await db.scalar(select(func.count()).select_from(Document).where(Document.user_id == user.id))
     if total >= MAX_DOCUMENTOS:
         raise HTTPException(409, f"Máximo {MAX_DOCUMENTOS} documentos; elimina alguno")
@@ -100,7 +103,7 @@ async def subir(file: UploadFile = File(...), project_id: int | None = Form(None
 
 
 @router.delete("/{document_id}", status_code=204)
-async def borrar(document_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
+async def borrar(document_id: Id, db: AsyncSession = Depends(get_db), user: User = Depends(usuario_actual)):
     documento = await db.scalar(select(Document).where(Document.id == document_id, Document.user_id == user.id))
     if not documento:
         raise HTTPException(404, "Documento no encontrado")

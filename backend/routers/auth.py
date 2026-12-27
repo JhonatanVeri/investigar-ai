@@ -67,6 +67,7 @@ async def registro(data: Credenciales, request: Request, response: Response,
     s = get_settings()  # dentro de Docker el navegador no llega como 127.0.0.1
     if not s.web_registration or not (s.local_proxy or request.client.host in LOCALES):
         raise HTTPException(403, "La primera cuenta se crea desde el equipo del servidor")
+    await db.execute(select(func.pg_advisory_xact_lock(0)))  # dos registros a la vez no crean dos administradores
     if await _hay_usuarios(db):
         raise HTTPException(403, "El registro está cerrado")
     nombre = validar_usuario(data.usuario)

@@ -2,11 +2,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import administrador, cifrar, validar_clave, validar_usuario
 from backend.db.database import get_db
 from backend.limite import hoy
+from backend.tipos import Id
 from backend.models import Session, Usage, User
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(administrador)])
@@ -39,12 +41,15 @@ async def crear(data: NuevoUsuario, db: AsyncSession = Depends(get_db)):
     if await db.scalar(select(User.id).where(User.username == nombre)):
         raise HTTPException(409, "Ese usuario ya existe")
     db.add(User(username=nombre, password_hash=cifrar(data.clave)))
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:  # dos altas del mismo nombre a la vez
+        raise HTTPException(409, "Ese usuario ya existe")
     return {"usuario": nombre}
 
 
 @router.patch("/usuarios/{user_id}")
-async def cambiar(user_id: int, data: Cambios, db: AsyncSession = Depends(get_db)):
+async def cambiar(user_id: Id, data: Cambios, db: AsyncSession = Depends(get_db)):
     usuario = await db.get(User, user_id)
     if not usuario:
         raise HTTPException(404, "Usuario no encontrado")
@@ -60,7 +65,7 @@ async def cambiar(user_id: int, data: Cambios, db: AsyncSession = Depends(get_db
 
 
 @router.delete("/usuarios/{user_id}", status_code=204)
-async def borrar(user_id: int, db: AsyncSession = Depends(get_db)):
+async def borrar(user_id: Id, db: AsyncSession = Depends(get_db)):
     """Elimina la cuenta y todo lo suyo (la base lo borra en cascada)."""
     usuario = await db.get(User, user_id)
     if not usuario:
