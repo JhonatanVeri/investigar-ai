@@ -37,3 +37,23 @@ def test_word_con_tabla_y_encabezado(admin):
     texto = admin.post("/api/docs/extract", files={"file": ("a.docx", salida.getvalue())}).json()["texto"]
     assert texto.index("Antes") < texto.index("Muestra | 384") < texto.index("Después")
     assert "Encabezado del trabajo" in texto
+
+
+def test_txt_de_windows(admin):
+    datos = "La investigación añadió métodos".encode("cp1252")
+    assert admin.post("/api/docs/extract", files={"file": ("a.txt", datos)}).json()["texto"] == "La investigación añadió métodos"
+
+
+def test_word_con_tablas_listas_y_referencias(admin):
+    md = "| A | B |\n|---|---|\n| 1 | 2 |\n\n2020. Fue un año\n\n1. uno\n\nVer [sitio](https://ejemplo.org)"
+    r = admin.post("/api/docs/export", json={"markdown": md, "referencias": ["Zeta", "Álvarez", "Beta"]})
+    doc = Document(io.BytesIO(r.content))
+    textos = [p.text for p in doc.paragraphs]
+    assert doc.tables[0].cell(1, 1).text == "2"
+    assert "2020. Fue un año" in textos and "1. uno" in textos and "Ver sitio (https://ejemplo.org)" in textos
+    assert textos[-3:] == ["Álvarez", "Beta", "Zeta"]
+
+
+def test_nombres_repetidos(admin):
+    subir = lambda t: admin.post("/api/documents", files={"file": ("informe.txt", t)}).json()["name"]
+    assert [subir(b"uno"), subir(b"dos")] == ["informe.txt", "informe (2).txt"]

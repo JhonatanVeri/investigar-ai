@@ -230,6 +230,7 @@ async function iaSubir(event) {
     if (!r.ok) throw new Error(d.detail || r.status);
     document.getElementById('ia-texto').value = d.texto;
     toast(`${iaMetricas(d.texto).palabras} palabras cargadas`);
+    avisarPaginasVacias(d.paginas_sin_texto);
   } catch (e) {
     toast('' + e.message);
   }

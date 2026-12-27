@@ -14,5 +14,5 @@ def test_busqueda_por_el_servidor(admin, cliente, monkeypatch):
                         lambda **kw: original(transport=httpx.MockTransport(responder), **kw))
     r = admin.get("/api/arxiv", params={"q": "redes & grafos", "cat": "cs.AI"})
     assert r.content == b"<feed/>"
-    assert vistos[0].params["search_query"] == "all:redes & grafos AND cat:cs.AI"
+    assert vistos[0].params["search_query"] == "(all:redes AND all:grafos) AND cat:cs.AI"
     assert admin.get("/api/arxiv", params={"q": "x", "cat": "a b"}).status_code == 422

@@ -1,4 +1,6 @@
 """Búsqueda en arXiv desde el servidor: su API no permite consultarla desde el navegador."""
+import re
+
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
@@ -9,7 +11,11 @@ router = APIRouter(prefix="/api/arxiv", tags=["arxiv"])
 @router.get("")
 async def buscar(q: str = Query(min_length=1, max_length=300),
                  cat: str = Query("all", pattern=r"^[A-Za-z.\-]{1,20}$")):
-    consulta = f"all:{q}" if cat == "all" else f"all:{q} AND cat:{cat}"
+    # sin el AND arXiv une las palabras con OR y devuelve cientos de miles de resultados
+    terminos = " AND ".join(f"all:{t}" for t in re.findall(r'"[^"]+"|[^\s"()&]+', q))
+    if not terminos:
+        raise HTTPException(422, "Escribe qué buscar")
+    consulta = terminos if cat == "all" else f"({terminos}) AND cat:{cat}"
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
             r = await client.get("https://export.arxiv.org/api/query", params={
