@@ -1,4 +1,5 @@
 """Biblioteca de documentos y selección de fragmentos para preguntar sobre varios a la vez."""
+import asyncio
 import io
 import math
 from collections import Counter
@@ -16,7 +17,7 @@ from backend.limite import contar_consulta, limitar
 from backend.models import Document, User
 from backend.routers.docs import SinTexto, leer_paginas, paginas_vacias
 from backend.routers.projects import proyecto_propio
-from backend.routers.verify import _palabras
+from backend.texto import palabras
 from backend.tipos import Id
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -43,10 +44,12 @@ def _resumen(d: Document) -> dict:
 @router.get("")
 async def listar(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                  user: User = Depends(usuario_actual)):
-    q = select(Document).where(Document.user_id == user.id).order_by(Document.id)
+    # sin el texto ni los vectores, que pueden pesar megas
+    q = select(Document.id, Document.name, Document.words, Document.project_id)
+    q = q.where(Document.user_id == user.id).order_by(Document.id)
     if project_id is not None:
         q = q.where(Document.project_id == project_id)
-    return [_resumen(d) for d in await db.scalars(q)]
+    return [_resumen(d) for d in await db.execute(q)]
 
 
 async def _transcribir(file: UploadFile, user: User, db: AsyncSession) -> list[str]:
@@ -59,7 +62,7 @@ async def _transcribir(file: UploadFile, user: User, db: AsyncSession) -> list[s
     try:
         paginas = [p.replace("\x00", "") for p in await ia.ocr(datos)]
     except ia.ErrorIA as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from e
     if not any(p.strip() for p in paginas):
         raise SinTexto()
     return paginas
@@ -151,8 +154,8 @@ def elegir(fragmentos: list[dict], pregunta: str, presupuesto: int = PRESUPUESTO
     largo = _largo
     if sum(map(largo, fragmentos)) <= presupuesto:
         return fragmentos
-    buscadas = {p for p in _palabras(pregunta) if len(p) > 2}
-    conteos = [Counter(_palabras(f["texto"])) for f in fragmentos]
+    buscadas = {p for p in palabras(pregunta) if len(p) > 2}
+    conteos = [Counter(palabras(f["texto"])) for f in fragmentos]
     rareza = {p: math.log(1 + len(fragmentos) / (1 + sum(p in c for c in conteos))) for p in buscadas}
     puntos = [sum(rareza[p] * c[p] / (c[p] + 1.5) for p in buscadas) for c in conteos]
     if significado:  # pesa más el significado que las palabras exactas
@@ -195,6 +198,6 @@ async def contexto(data: Consulta, db: AsyncSession = Depends(get_db), user: Use
     significado = None
     if sum(map(_largo, todos)) > PRESUPUESTO:  # si todo cabe no hace falta buscar
         significado = await _parecido(documentos, todos, data.pregunta, db)
-    elegidos = elegir(todos, data.pregunta, significado=significado)
+    elegidos = await asyncio.to_thread(elegir, todos, data.pregunta, significado=significado)
     return {"contexto": "\n\n".join(f"{f['etiqueta']}\n{f['texto']}" for f in elegidos),
             "completo": len(elegidos) == len(todos)}

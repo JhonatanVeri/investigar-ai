@@ -12,3 +12,5 @@ tests
 docker-compose.yml
 *.bat
 *.ps1
+*.md
+render.yaml

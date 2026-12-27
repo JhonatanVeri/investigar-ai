@@ -128,11 +128,15 @@ async function pintarArchivos() {
   </div>`).join('') || '<div class="sidebar-empty">Sin archivos todavía.</div>';
 }
 
-async function quitarArchivo(id) {
-  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar este documento?', aceptar: 'Eliminar' })) return;
+async function eliminarDocumento(id) {
+  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar este documento?', aceptar: 'Eliminar' })) return false;
   const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-  if (!r.ok) return toast('No se pudo eliminar');
-  await refrescarArchivos();
+  if (!r.ok) toast('No se pudo eliminar');
+  return r.ok;
+}
+
+async function quitarArchivo(id) {
+  if (await eliminarDocumento(id)) await refrescarArchivos();
 }
 
 async function refrescarArchivos() {
@@ -226,10 +230,7 @@ async function subirDocumentos(event, proyecto = proyectoActivo) {
 
 async function borrarDocumento(event, id) {
   event.preventDefault();
-  if (!await confirmar('No se puede deshacer.', { titulo: '¿Eliminar este documento?', aceptar: 'Eliminar' })) return;
-  const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-  if (!r.ok) return toast('No se pudo eliminar');
-  await Promise.all([cargarDocumentos(), cargarProyectos()]);
+  if (await eliminarDocumento(id)) await Promise.all([cargarDocumentos(), cargarProyectos()]);
 }
 
 async function contextoDocumentos(pregunta) {

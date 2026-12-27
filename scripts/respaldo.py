@@ -1,7 +1,7 @@
 """Copia de seguridad de la base en un JSON:  python scripts/respaldo.py
 
 Carpeta: variable BACKUP_DIR (por defecto ../respaldos, fuera del repositorio).
-Se conservan las últimas BACKUP_KEEP copias (14). Incluye conversaciones y hashes
+Se conserva la última copia de cada uno de los últimos BACKUP_KEEP días (14) y de 8 semanas. Incluye conversaciones y hashes
 de contraseñas: guárdala como información privada.
 """
 import asyncio
@@ -39,9 +39,25 @@ def guardar(datos: dict, carpeta: Path, conservar: int) -> Path:
     carpeta.mkdir(parents=True, exist_ok=True)
     destino = carpeta / f"investigar_{datetime.now():%Y%m%d_%H%M%S}.json"
     destino.write_text(json.dumps(datos, ensure_ascii=False, default=lambda v: v.isoformat()), encoding="utf-8")
-    for viejo in sorted(carpeta.glob("investigar_*.json"))[:-conservar]:
-        viejo.unlink()
+    depurar(carpeta, conservar)
     return destino
+
+
+def depurar(carpeta: Path, dias: int, semanas: int = 8):
+    """Se queda la última copia de cada uno de los últimos días y semanas con copias."""
+    copias = sorted(carpeta.glob("investigar_*.json"), reverse=True)  # el nombre lleva la fecha
+    por_dia, por_semana = {}, {}
+    for copia in copias:
+        try:
+            fecha = datetime.strptime(copia.stem.split("_")[1], "%Y%m%d")
+        except (IndexError, ValueError):
+            continue
+        por_dia.setdefault(fecha.date(), copia)
+        por_semana.setdefault(fecha.isocalendar()[:2], copia)
+    quedan = {*list(por_dia.values())[:dias], *list(por_semana.values())[:semanas]}
+    for copia in copias:
+        if copia not in quedan:
+            copia.unlink()
 
 
 async def main():

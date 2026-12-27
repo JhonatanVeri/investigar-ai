@@ -24,7 +24,7 @@ async def _pedir(ruta: str, cuerpo: dict, espera: int) -> dict:
         async with httpx.AsyncClient(timeout=espera) as client:
             r = await client.post(f"{BASE}/{ruta}", headers={"x-goog-api-key": clave}, json=cuerpo)
     except httpx.HTTPError as e:
-        raise ErrorIA(f"Gemini no respondió ({type(e).__name__})")
+        raise ErrorIA(f"Gemini no respondió ({type(e).__name__})") from e
     if r.status_code != 200:
         raise ErrorIA(f"Gemini respondió con código {r.status_code}")
     return r.json()
@@ -60,5 +60,5 @@ async def ocr(pdf: bytes) -> list[str]:
             raise ErrorIA("La transcripción quedó incompleta; divide el PDF")
         paginas = json.loads("".join(p.get("text", "") for p in candidato["content"]["parts"]))
         return [str(p) for p in paginas]
-    except (KeyError, IndexError, ValueError, TypeError):
-        raise ErrorIA("No se pudo transcribir el PDF")
+    except (KeyError, IndexError, ValueError, TypeError) as e:
+        raise ErrorIA("No se pudo transcribir el PDF") from e

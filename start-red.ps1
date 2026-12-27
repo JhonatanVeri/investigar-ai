@@ -5,4 +5,4 @@ $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-
 if (-not $ip) { throw "No se encontró la IP de la red local" }
 $env:LAN_HOST = $ip
 Write-Host "Desde el celular abre: http://${ip}:8080"
-python -m uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+python -m uvicorn main:app --host 0.0.0.0 --port 8080

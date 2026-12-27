@@ -49,14 +49,15 @@ def coincide(clave: str, guardado: str) -> bool:
     return hmac.compare_digest(_scrypt(clave, datos[:16]), datos[16:])
 
 
-def _firma(cuerpo: str, huella: str) -> str:
-    # incluye el hash de la contraseña: al cambiarla, las sesiones viejas mueren
+def _firma(cuerpo: str, usuario: User) -> str:
+    # incluye el hash y la versión: cambiar la contraseña o cerrar sesión anula los tokens anteriores
+    huella = f"{usuario.password_hash}.{usuario.session_version}"
     return hmac.new(_secreto(), f"{cuerpo}.{huella}".encode(), hashlib.sha256).hexdigest()
 
 
 def crear_token(usuario: User) -> str:
     cuerpo = f"{usuario.id}.{int(time.time()) + DURACION}"
-    return f"{cuerpo}.{_firma(cuerpo, usuario.password_hash)}"
+    return f"{cuerpo}.{_firma(cuerpo, usuario)}"
 
 
 async def leer_usuario(request: Request, db: AsyncSession) -> User | None:
@@ -67,7 +68,7 @@ async def leer_usuario(request: Request, db: AsyncSession) -> User | None:
         usuario = await db.get(User, int(uid))
     except ValueError:
         return None
-    if usuario and usuario.active and hmac.compare_digest(firma, _firma(f"{uid}.{expira}", usuario.password_hash)):
+    if usuario and usuario.active and hmac.compare_digest(firma, _firma(f"{uid}.{expira}", usuario)):
         return usuario
     return None
 

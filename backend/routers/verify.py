@@ -1,7 +1,6 @@
 """Verifica que las referencias de una bibliografía existan (Crossref y arXiv)."""
 import asyncio
 import re
-import unicodedata
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
 
@@ -10,6 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from backend.limite import limitar
+from backend.texto import palabras
 
 router = APIRouter(prefix="/api/verify", tags=["verify"])
 
@@ -20,11 +20,6 @@ ATOM = "{http://www.w3.org/2005/Atom}"
 
 class VerifyRequest(BaseModel):
     referencias: list[str] = Field(max_length=30)
-
-
-def _palabras(texto: str) -> list[str]:
-    plano = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
-    return re.findall(r"[a-z0-9]+", plano)
 
 
 _MAYUS = r"A-ZÁÉÍÓÚÑÄËÏÖÜÇ"
@@ -47,19 +42,19 @@ def autores_escritos(ref: str) -> list[str]:
 def _revisar_detalles(ref: str, hallado: dict) -> list[str]:
     """Coautores, revista y volumen que no cuadran con el registro."""
     difs = []
-    registrados = {p for a in hallado.get("autores", []) for p in _palabras(a)}
+    registrados = {p for a in hallado.get("autores", []) for p in palabras(a)}
     if registrados:
-        ajenos = [a for a in autores_escritos(ref) if not set(_palabras(a)) & registrados]
+        ajenos = [a for a in autores_escritos(ref) if not set(palabras(a)) & registrados]
         if ajenos:
             difs.append("autores que no figuran en el registro: " + ", ".join(ajenos))
     volumen = re.search(r"\bvol\.?\s*(\d+)|\b(\d+)\s*\(\d+\)", ref, re.I)
     escrito = volumen and (volumen[1] or volumen[2])
     revistas = hallado.get("revistas", [])
     if revistas:
-        claves = {p[:4] for r in revistas for p in _palabras(r) if p not in _VACIAS and len(p) > 2}
+        claves = {p[:4] for r in revistas for p in palabras(r) if p not in _VACIAS and len(p) > 2}
         # el DOI y las direcciones suelen contener el nombre de la revista: no cuentan
         texto = re.sub(r"https?://\S+", " ", DOI.sub(" ", ref))
-        if claves and not claves & {p[:4] for p in _palabras(texto)}:
+        if claves and not claves & {p[:4] for p in palabras(texto)}:
             difs.append(f"la publicación registrada es «{revistas[0]}»")
     if escrito and hallado.get("volumen") and escrito != hallado["volumen"]:
         difs.append(f"el volumen registrado es {hallado['volumen']}")
@@ -70,7 +65,7 @@ def _revisar_detalles(ref: str, hallado: dict) -> list[str]:
 
 def comparar(ref: str, hallado: dict) -> tuple[str, list[str]]:
     """Devuelve (estado, diferencias) entre la referencia escrita y el registro hallado."""
-    en_ref, t = _palabras(ref), _palabras(hallado["titulo"])
+    en_ref, t = palabras(ref), palabras(hallado["titulo"])
     apellido, anio = hallado["apellido"], hallado["anio"]
     if not t:
         return "no_encontrada", []
@@ -84,7 +79,7 @@ def comparar(ref: str, hallado: dict) -> tuple[str, list[str]]:
     difs = []
     if cobertura < 0.9:
         difs.append("el título no coincide del todo")
-    if apellido and not set(_palabras(apellido)) <= set(en_ref):
+    if apellido and not set(palabras(apellido)) <= set(en_ref):
         difs.append(f"no aparece el autor «{apellido}»")
         if cobertura < 0.9:  # ni el título ni el autor: es otro trabajo
             return "no_encontrada", []

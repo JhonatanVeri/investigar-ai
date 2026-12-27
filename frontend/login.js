@@ -3,6 +3,9 @@ let primeraVez = false;
 
 function mostrarLogin(crear) {
   primeraVez = crear;
+  // las claves propias de quien estaba antes no pasan a la siguiente persona
+  sessionStorage.removeItem('ra_gk');
+  sessionStorage.removeItem('ra_grk');
   if (document.getElementById('login')) return;
   const capa = document.createElement('div');
   capa.id = 'login';

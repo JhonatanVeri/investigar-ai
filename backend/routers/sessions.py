@@ -1,22 +1,18 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.db.database import get_db
 from backend.auth import usuario_actual
-from backend.models import Session, Message, User
+from backend.models import Message, Session, User, utcnow
 from backend.routers.projects import proyecto_propio
 from backend.tipos import Id
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
-
-
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
@@ -57,8 +53,7 @@ class MessageSchema(BaseModel):
     def _sin_fuentes(cls, v):  # los mensajes anteriores a esta columna
         return v or []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SessionSummary(BaseModel):
@@ -69,8 +64,7 @@ class SessionSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SessionSchema(SessionSummary):
@@ -81,12 +75,9 @@ class SessionSchema(SessionSummary):
 
 # La lista no lleva mensajes: con muchas conversaciones pesaba decenas de MB. Se piden al abrir cada una.
 @router.get("", response_model=list[SessionSummary])
-@router.get("/", response_model=list[SessionSummary], include_in_schema=False)
-async def list_sessions(tab: str | None = None, project_id: int | None = None, db: AsyncSession = Depends(get_db),
+async def list_sessions(project_id: int | None = None, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     q = select(Session).where(Session.user_id == user.id).order_by(Session.updated_at.desc())
-    if tab:
-        q = q.where(Session.tab == tab)
     if project_id is not None:
         q = q.where(Session.project_id == project_id)
     result = await db.execute(q)
@@ -94,7 +85,6 @@ async def list_sessions(tab: str | None = None, project_id: int | None = None, d
 
 
 @router.post("", response_model=SessionSchema, status_code=201)
-@router.post("/", response_model=SessionSchema, status_code=201, include_in_schema=False)
 async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     await proyecto_propio(db, data.project_id, user)
@@ -108,7 +98,6 @@ async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/{session_id}", response_model=SessionSchema)
-@router.get("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
 async def get_session(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(
@@ -121,7 +110,6 @@ async def get_session(session_id: Id, db: AsyncSession = Depends(get_db),
 
 
 @router.patch("/{session_id}", response_model=SessionSchema)
-@router.patch("/{session_id}/", response_model=SessionSchema, include_in_schema=False)
 async def update_session(session_id: Id, data: SessionUpdate, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(
@@ -144,7 +132,6 @@ async def update_session(session_id: Id, data: SessionUpdate, db: AsyncSession =
 
 
 @router.delete("/{session_id}", status_code=204)
-@router.delete("/{session_id}/", status_code=204, include_in_schema=False)
 async def delete_session(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     borradas = await db.execute(delete(Session).where(Session.id == session_id, Session.user_id == user.id))
@@ -154,7 +141,6 @@ async def delete_session(session_id: Id, db: AsyncSession = Depends(get_db),
 
 
 @router.post("/{session_id}/messages", response_model=MessageSchema, status_code=201)
-@router.post("/{session_id}/messages/", response_model=MessageSchema, status_code=201, include_in_schema=False)
 async def add_message(session_id: Id, data: MessageIn, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     result = await db.execute(select(Session).where(Session.id == session_id, Session.user_id == user.id))
@@ -174,7 +160,6 @@ async def add_message(session_id: Id, data: MessageIn, db: AsyncSession = Depend
 
 
 @router.get("/{session_id}/messages", response_model=list[MessageSchema])
-@router.get("/{session_id}/messages/", response_model=list[MessageSchema], include_in_schema=False)
 async def get_messages(session_id: Id, db: AsyncSession = Depends(get_db),
                   user: User = Depends(usuario_actual)):
     if not await db.scalar(select(Session.id).where(Session.id == session_id, Session.user_id == user.id)):

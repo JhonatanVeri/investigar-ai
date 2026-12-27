@@ -250,6 +250,7 @@ async function descargarWord(cuerpo, nombre) {
     a.href = URL.createObjectURL(await r.blob());
     a.download = nombre;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } catch (e) {
     toast('' + e.message);
   }
