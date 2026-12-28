@@ -22,15 +22,17 @@ class NuevoUsuario(BaseModel):
 class Cambios(BaseModel):
     activo: bool | None = None
     clave: str | None = Field(default=None, max_length=200)
+    admin: bool | None = None
 
 
 @router.get("/usuarios")
-async def listar(db: AsyncSession = Depends(get_db)):
+async def listar(db: AsyncSession = Depends(get_db), yo: User = Depends(administrador)):
     filas = await db.execute(
         select(User, func.count(Session.id)).outerjoin(Session, Session.user_id == User.id)
         .group_by(User.id).order_by(User.id))
     usadas = dict((await db.execute(select(Usage.user_id, Usage.count).where(Usage.day == hoy()))).all())
     return [{"id": u.id, "usuario": u.username, "admin": u.is_admin, "activo": u.active,
+             "yo": u.id == yo.id,
              "ultimo_ingreso": u.last_login, "conversaciones": n, "consultas_hoy": usadas.get(u.id, 0)} for u, n in filas]
 
 
@@ -49,17 +51,30 @@ async def crear(data: NuevoUsuario, db: AsyncSession = Depends(get_db)):
 
 
 @router.patch("/usuarios/{user_id}")
-async def cambiar(user_id: Id, data: Cambios, db: AsyncSession = Depends(get_db)):
+async def cambiar(user_id: Id, data: Cambios, db: AsyncSession = Depends(get_db),
+                  yo: User = Depends(administrador)):
+    # los cambios de rol van en fila: dos administradores no pueden quitarse el rol a la vez
+    await db.execute(select(func.pg_advisory_xact_lock(1)))
+    await db.refresh(yo)
+    if not yo.is_admin:
+        raise HTTPException(403, "Solo para el administrador")
     usuario = await db.get(User, user_id)
     if not usuario:
         raise HTTPException(404, "Usuario no encontrado")
-    if usuario.is_admin:  # la cuenta propia se cambia con la contraseña actual
-        raise HTTPException(400, "La cuenta administradora no se modifica desde aquí")
+    if usuario.id == yo.id:  # la cuenta propia se cambia con la contraseña actual
+        raise HTTPException(400, "Tu propia cuenta no se modifica desde aquí")
+    if usuario.is_admin and (data.activo is not None or data.clave is not None):
+        raise HTTPException(400, "Primero quítale el rol de administrador")
     if data.activo is not None:
         usuario.active = data.activo
     if data.clave is not None:
         validar_clave(data.clave)
         usuario.password_hash = cifrar(data.clave)
+        usuario.must_change_password = True  # la contraseña la conoce quien administra
+    if data.admin is not None:
+        if data.admin and not usuario.active:
+            raise HTTPException(400, "Activa la cuenta antes de darle el rol")
+        usuario.is_admin = data.admin
     await db.commit()
     return {"ok": True}
 
@@ -71,6 +86,6 @@ async def borrar(user_id: Id, db: AsyncSession = Depends(get_db)):
     if not usuario:
         raise HTTPException(404, "Usuario no encontrado")
     if usuario.is_admin:
-        raise HTTPException(400, "La cuenta administradora no se puede eliminar")
+        raise HTTPException(400, "Primero quítale el rol de administrador")
     await db.execute(delete(User).where(User.id == user_id))
     await db.commit()
