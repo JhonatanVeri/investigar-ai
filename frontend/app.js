@@ -704,7 +704,15 @@ async function runGeminiSearch() {
   try {
     const promptFn = SP.deepsearch[geminiMode] || SP.deepsearch.research;
     const prompt = promptFn(query) + await contextoProyecto(null, query);
-    const result = await callAI(prompt, [{ role: 'user', content: query }], null, true);
+    let result;
+    try {
+      result = await callAI(prompt, [{ role: 'user', content: query }], null, true);
+    } catch (e) {
+      // las noticias no salen de fuentes académicas; una sesión vencida o el límite diario no se esquivan
+      if (e.propio || geminiMode === 'news') throw e;
+      results.innerHTML = esqueleto(1, 'Sin búsqueda web: consultando arXiv y Crossref...');
+      result = await busquedaAcademica(query, prompt);
+    }
 
     lastDeepSearchResult = { query, text: result.text, sources: result.sources || [] };
 

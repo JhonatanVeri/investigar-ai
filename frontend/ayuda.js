@@ -8,7 +8,7 @@ const PASOS = [
   { titulo: 'Proyectos', texto: 'Agrupa conversaciones, citas y archivos, con instrucciones que la IA sigue dentro del proyecto.', tab: 'proyectos', en: '#nav-proyectos' },
   { titulo: 'Proyecto activo', texto: 'Aquí eliges en qué proyecto trabajas.', tab: 'proyectos', en: '#sel-proyecto' },
   { titulo: 'Documentos', texto: 'Sube varios PDF, Word o TXT y pregunta. Cada dato indica de qué documento sale.', tab: 'documentos', en: '#tab-documentos .barra-documentos' },
-  { titulo: 'Deep Search', texto: 'Busca información actual en la web y la resume con sus fuentes.', tab: 'deepsearch', en: '#tab-deepsearch .panel-search-row' },
+  { titulo: 'Deep Search', texto: 'Busca en la web y resume con fuentes. Sin búsqueda web usa arXiv y Crossref, y lo avisa.', tab: 'deepsearch', en: '#tab-deepsearch .panel-search-row' },
   { titulo: 'Agente', texto: 'Planifica, busca en la web y en arXiv, redacta el informe y verifica sus referencias. Gasta tres consultas de tu límite diario.', tab: 'agente', en: '#tab-agente .input-box' },
   { titulo: 'ArXiv', texto: 'Busca artículos y guarda sus citas.', tab: 'arxiv', en: '#tab-arxiv .panel-search-row' },
   { titulo: 'Hipótesis y Redactar', texto: 'Formula hipótesis y redacta secciones académicas en APA o IEEE.', tab: 'hipotesis', en: '#nav-hipotesis, #nav-redactar' },

@@ -45,6 +45,9 @@ async def _ia_simulada(cliente, peticion, **opciones):
     host = peticion.url.host
     if host == "export.arxiv.org":
         return httpx.Response(200, content=ARTICULO.encode(), request=peticion)
+    if host == "api.crossref.org":
+        obra = {"title": ["Simulated journal work"], "DOI": "10.1234/sim", "author": [{"family": "Turing"}]}
+        return httpx.Response(200, json={"message": {"items": [obra]}}, request=peticion)
     if host not in ("generativelanguage.googleapis.com", "api.groq.com"):
         return await _enviar(cliente, peticion, **opciones)
     cuerpo = json.loads(peticion.content)

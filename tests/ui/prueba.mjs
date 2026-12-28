@@ -114,6 +114,13 @@ try {
   await ver('sigue con arXiv y lo avisa', `[...document.querySelectorAll('#msgs-agente .msg-bubble')].at(-1).innerText.includes('búsqueda web no estuvo disponible') && !ocupado.has('agente')`);
   paso('el agente sigue sin búsqueda web y lo dice');
 
+  await js(`switchTab('deepsearch');1`);
+  await escribir('#gemini-query', 'otro tema sin web');
+  await tecla('#gemini-query', 'Enter');
+  await ver('Deep Search usa fuentes académicas', `['búsqueda web no estuvo disponible', 'Simulated agents for research', 'Simulated journal work']
+    .every(x => document.getElementById('deepsearch-results').innerText.includes(x))`);
+  paso('Deep Search sin búsqueda web usa arXiv y Crossref');
+
   await js(`openModal('config');1`);
   await ver('la ventana abre', `!!document.querySelector('.overlay.open')`);
   await tecla('body', 'Escape');
