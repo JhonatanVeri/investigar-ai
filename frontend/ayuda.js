@@ -14,7 +14,7 @@ const PASOS = [
   { titulo: 'Hipótesis y Redactar', texto: 'Formula hipótesis y redacta secciones académicas en APA o IEEE.', tab: 'hipotesis', en: '#nav-hipotesis, #nav-redactar' },
   { titulo: 'Verifica tus referencias', texto: 'La IA puede inventar citas. Pega tu bibliografía y compruébala en Crossref y arXiv antes de usarla.', tab: 'citas', en: '#ver-texto' },
   { titulo: 'Detector IA', texto: 'Estimación orientativa de texto generado y reescritura. No es el puntaje de Turnitin.', tab: 'detector', en: '#nav-detector' },
-  { titulo: 'Usuarios', texto: 'Como administrador, aquí creas, desactivas y restableces cuentas.', tab: 'usuarios', en: '#nav-usuarios', soloAdmin: true },
+  { titulo: 'Usuarios', texto: 'Como administrador, aquí creas, desactivas y restableces cuentas, y nombras otros administradores.', tab: 'usuarios', en: '#nav-usuarios', soloAdmin: true },
   { titulo: 'Tu cuenta', texto: 'Desde tu nombre cambias la contraseña, pones claves de IA y cierras sesión.', tab: 'inicio', en: '.usuario-boton' },
   { titulo: 'Cuando tengas dudas', texto: 'Este botón abre las preguntas frecuentes, y desde ahí puedes repetir el tutorial.', tab: 'inicio', en: '#ayuda-boton' }
 ];
@@ -28,8 +28,8 @@ const PREGUNTAS = [
   ['¿Cómo descargo mi trabajo?', 'Usa el botón Word en Chat, Agente, Hipótesis, Redactar, Documentos o Citas.'],
   ['¿Qué significa Gemini o Groq arriba a la derecha?', 'Es el proveedor de IA activo y puedes alternarlo. Si Gemini falla o tarda demasiado, responde Groq. Un PDF adjunto se usa en esa conversación hasta que lo quites con la ×. Los PDF adjuntos, Deep Search, el Agente y Web Search necesitan Gemini: si no está disponible verás un error en lugar de una respuesta.'],
   ['¿Hay un límite de consultas?', 'Sí, cada usuario tiene un límite diario (200 si no se ha cambiado). El administrador no tiene límite.'],
-  ['¿Cómo cambio mi contraseña o qué hago si la olvidé?', 'Pulsa tu nombre y elige Contraseña. Si la olvidaste, pide al administrador que la restablezca; si quien la olvidó es el administrador, se recupera en el servidor con scripts/crear_usuario.py. Debe tener al menos 10 caracteres.'],
-  ['¿Cómo creo o desactivo una cuenta?', 'En la sección Usuarios. Al eliminar una cuenta se borran todos sus datos. No muestra conversaciones, pero al restablecer una contraseña se puede entrar en esa cuenta: hazlo solo si la persona lo pide.', 'admin']
+  ['¿Cómo cambio mi contraseña o qué hago si la olvidé?', 'Pulsa tu nombre y elige Contraseña. Si la olvidaste, pide al administrador que la restablezca (al ingresar tendrás que cambiar la que te den); si quien la olvidó es el administrador, se recupera en el servidor con scripts/crear_usuario.py. Debe tener al menos 10 caracteres.'],
+  ['¿Cómo creo o desactivo una cuenta?', 'En la sección Usuarios. Allí también se da o se quita el rol de administrador. Al eliminar una cuenta se borran todos sus datos. No muestra conversaciones, pero al restablecer una contraseña se puede entrar en esa cuenta: hazlo solo si la persona lo pide.', 'admin']
 ];
 
 let esAdmin = false;

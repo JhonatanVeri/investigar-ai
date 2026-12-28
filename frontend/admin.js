@@ -24,7 +24,10 @@ async function cargarUsuarios() {
         ${u.activo ? '' : '<span class="chip inactivo">Desactivado</span>'}
         <div class="arxiv-card-meta">${Number(u.conversaciones)} ${u.conversaciones === 1 ? 'conversación' : 'conversaciones'} · ${Number(u.consultas_hoy)} consultas hoy · último ingreso: ${u.ultimo_ingreso ? new Date(u.ultimo_ingreso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'}</div>
       </div>
-      ${u.admin ? '' : `<div class="arxiv-card-actions">
+      ${u.yo ? '' : u.admin ? `<div class="arxiv-card-actions">
+        <button class="arxiv-btn" onclick="cambiarRol(${Number(u.id)})">Quitar administrador</button>
+      </div>` : `<div class="arxiv-card-actions">
+        ${u.activo ? `<button class="arxiv-btn" onclick="cambiarRol(${Number(u.id)})">Hacer administrador</button>` : ''}
         <button class="arxiv-btn" onclick="abrirClave(${Number(u.id)})">Restablecer contraseña</button>
         <button class="arxiv-btn" onclick="activarUsuario(${Number(u.id)})">${u.activo ? 'Desactivar' : 'Activar'}</button>
         <button class="arxiv-btn" onclick="eliminarUsuario(${Number(u.id)})">Eliminar</button>
@@ -44,6 +47,19 @@ async function crearUsuario(e) {
     toast('Usuario creado');
     cargarUsuarios();
   } catch (err) { toast('' + err.message); }
+}
+
+async function cambiarRol(id) {
+  const u = usuarios.find(x => x.id === id);
+  if (!u) return;
+  const si = !u.admin;
+  if (!await confirmar(si ? 'Podrá crear, desactivar y eliminar cuentas, restablecer contraseñas y quitarte el rol.' : 'Dejará de gestionar usuarios; sus datos se conservan.',
+    { titulo: si ? `¿Hacer administrador a ${u.usuario}?` : `¿Quitar el rol a ${u.usuario}?`, aceptar: si ? 'Hacer administrador' : 'Quitar rol', peligro: false })) return;
+  try {
+    await pedir(`/api/admin/usuarios/${id}`, 'PATCH', { admin: si });
+    toast(si ? 'Rol asignado' : 'Rol retirado');
+    cargarUsuarios();
+  } catch (e) { toast('' + e.message); }
 }
 
 async function activarUsuario(id) {
@@ -89,7 +105,7 @@ async function guardarClave(e) {
     else await pedir(`/api/admin/usuarios/${claveDe}`, 'PATCH', { clave: nueva.value });
     e.target.reset();
     closeModal('clave');
-    toast('Contraseña cambiada');
+    toast(claveDe === null ? 'Contraseña cambiada' : 'Contraseña cambiada: deberá poner una propia al ingresar');
   } catch (err) { toast('' + err.message); }
 }
 

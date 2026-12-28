@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.auth import (COOKIE, DURACION, cifrar, coincide, crear_token, leer_usuario,
-                          mismo_origen, usuario_actual, validar_clave, validar_usuario)
+                          mismo_origen, usuario_con_sesion, validar_clave, validar_usuario)
 from backend.config import get_settings
 from backend.db.database import get_db
 from backend.models import Citation, Session, User
@@ -58,7 +58,8 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)):
     usuario = await leer_usuario(request, db)
     primera = not usuario and not await _hay_usuarios(db)
     return {"usuario": usuario.username if usuario else None, "primera_vez": primera,
-            "admin": bool(usuario and usuario.is_admin)}
+            "admin": bool(usuario and usuario.is_admin),
+            "cambiar_clave": bool(usuario and usuario.must_change_password)}
 
 
 @router.post("/registro", dependencies=[Depends(mismo_origen)])
@@ -130,7 +131,7 @@ class CambioClave(BaseModel):
 
 @router.post("/clave")
 async def cambiar_clave(data: CambioClave, request: Request, response: Response,
-                        usuario: User = Depends(usuario_actual), db: AsyncSession = Depends(get_db)):
+                        usuario: User = Depends(usuario_con_sesion), db: AsyncSession = Depends(get_db)):
     origen, ahora = f"clave:{usuario.id}", time.time()
     recientes = [t for t in _fallos.get(origen, []) if ahora - t < VENTANA]
     if len(recientes) >= MAX_INTENTOS:
@@ -139,8 +140,11 @@ async def cambiar_clave(data: CambioClave, request: Request, response: Response,
         _fallos[origen] = recientes + [ahora]
         raise HTTPException(400, "La contraseña actual no es correcta")
     validar_clave(data.nueva)
+    if usuario.must_change_password and data.nueva == data.actual:
+        raise HTTPException(422, "La nueva contraseña debe ser distinta de la temporal")
     _fallos.pop(origen, None)
     usuario.password_hash = await asyncio.to_thread(cifrar, data.nueva)
+    usuario.must_change_password = False
     await db.commit()
     _entrar(response, request, usuario)  # las demás sesiones quedan cerradas
     return {"ok": True}

@@ -208,6 +208,8 @@ Todo, salvo `/health` y el inicio de sesión, exige haber entrado.
 
 - El `.env` tiene prioridad sobre las variables del sistema y nunca se sube al repositorio.
 - Cerrar sesión la cierra en todos los dispositivos.
+- El administrador puede dar o quitar ese rol a otras cuentas. Una contraseña restablecida es temporal: hay que cambiarla al ingresar.
+- Las versiones de las dependencias indirectas están fijadas en `constraints.txt`.
 - Cada usuario ve solo sus datos; la app no le muestra al administrador conversaciones ajenas, aunque puede restablecer contraseñas (y con eso entrar en una cuenta) y accede al servidor y a las copias.
 - Las librerías de JavaScript se sirven desde `frontend/vendor`: Dependabot no las actualiza, hay que revisarlas a mano.
 - `start-red.bat` permite entrar desde el celular en la misma red, **sin cifrar**: solo en redes de confianza.

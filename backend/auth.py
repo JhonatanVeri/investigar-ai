@@ -81,12 +81,19 @@ def mismo_origen(request: Request):
             raise HTTPException(status_code=403, detail="Origen no permitido")
 
 
-async def usuario_actual(request: Request, db: AsyncSession = Depends(get_db)) -> User:
+async def usuario_con_sesion(request: Request, db: AsyncSession = Depends(get_db)) -> User:
     if request.method != "GET":
         mismo_origen(request)
     usuario = await leer_usuario(request, db)
     if not usuario:
         raise HTTPException(status_code=401, detail="Inicia sesión")
+    return usuario
+
+
+async def usuario_actual(usuario: User = Depends(usuario_con_sesion)) -> User:
+    """Con una contraseña temporal no se puede usar la app hasta cambiarla."""
+    if usuario.must_change_password:
+        raise HTTPException(status_code=403, detail="Cambia tu contraseña para continuar")
     return usuario
 
 
