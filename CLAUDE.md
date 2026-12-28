@@ -9,11 +9,12 @@ Guía para Claude Code al trabajar con este repositorio. Funciones, ejecución, 
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest                      # base *_test; tests/conftest.py la crea
+node tests/ui/prueba.mjs             # interfaz en Chrome o Edge, con la IA simulada
 uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 docker compose up -d --build          # tras cambiar código: la imagen no se actualiza sola
 ```
 
-No hay linter. CI: `.github/workflows/pruebas.yml` (pytest, `node --check` y arranque con Docker).
+No hay linter. CI: `.github/workflows/pruebas.yml` (pytest, `node --check`, la prueba de interfaz y arranque con Docker).
 
 ## Convenciones
 
