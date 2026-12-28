@@ -27,10 +27,31 @@ s.web_registration, s.admin_user, s.admin_password = True, "", ""
 _enviar = httpx.AsyncClient.send
 
 
+ARTICULO = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2401.00001v1</id>'
+            '<title>Simulated agents for research</title><published>2024-01-01T00:00:00Z</published>'
+            '<summary>Resumen.</summary><author><name>Ada Lovelace</name></author></entry></feed>')
+INFORME = ("RESPUESTA SIMULADA\n\n## Referencias\n\n"
+           "Lovelace, A. (2024). Simulated agents for research. arXiv:2401.00001")
+
+
+def _respuesta_ia(instruccion):
+    """Cada etapa del agente recibe lo que esperaría; el resto, un texto fijo."""
+    if "Planificas" in instruccion:
+        return '{"preguntas": ["¿Qué se sabe?"], "arxiv": ["research agents"]}'
+    return INFORME if "Redactas el informe" in instruccion else "RESPUESTA SIMULADA"
+
+
 async def _ia_simulada(cliente, peticion, **opciones):
-    if peticion.url.host not in ("generativelanguage.googleapis.com", "api.groq.com"):
+    host = peticion.url.host
+    if host == "export.arxiv.org":
+        return httpx.Response(200, content=ARTICULO.encode(), request=peticion)
+    if host not in ("generativelanguage.googleapis.com", "api.groq.com"):
         return await _enviar(cliente, peticion, **opciones)
-    dato = {"candidates": [{"content": {"parts": [{"text": "RESPUESTA SIMULADA"}]}, "finishReason": "STOP"}]}
+    cuerpo = json.loads(peticion.content)
+    if cuerpo.get("tools") and "sin web" in json.dumps(cuerpo, ensure_ascii=False):
+        return httpx.Response(429, json={"error": {"message": "cuota agotada"}}, request=peticion)
+    instruccion = cuerpo.get("system_instruction", {}).get("parts", [{}])[0].get("text", "")
+    dato = {"candidates": [{"content": {"parts": [{"text": _respuesta_ia(instruccion)}]}, "finishReason": "STOP"}]}
     if "stream" in str(peticion.url):
         return httpx.Response(200, content=f"data: {json.dumps(dato)}\n\n".encode(), request=peticion)
     return httpx.Response(200, json=dato, request=peticion)

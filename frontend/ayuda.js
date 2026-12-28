@@ -9,7 +9,7 @@ const PASOS = [
   { titulo: 'Proyecto activo', texto: 'Aquí eliges en qué proyecto trabajas.', tab: 'proyectos', en: '#sel-proyecto' },
   { titulo: 'Documentos', texto: 'Sube varios PDF, Word o TXT y pregunta. Cada dato indica de qué documento sale.', tab: 'documentos', en: '#tab-documentos .barra-documentos' },
   { titulo: 'Deep Search', texto: 'Busca información actual en la web y la resume con sus fuentes.', tab: 'deepsearch', en: '#tab-deepsearch .panel-search-row' },
-  { titulo: 'Agente', texto: 'Redacta de una vez un reporte con estado del arte, vacíos, hipótesis y propuesta.', tab: 'agente', en: '#tab-agente .input-box' },
+  { titulo: 'Agente', texto: 'Planifica, busca en la web y en arXiv, redacta el informe y verifica sus referencias. Gasta tres consultas de tu límite diario.', tab: 'agente', en: '#tab-agente .input-box' },
   { titulo: 'ArXiv', texto: 'Busca artículos y guarda sus citas.', tab: 'arxiv', en: '#tab-arxiv .panel-search-row' },
   { titulo: 'Hipótesis y Redactar', texto: 'Formula hipótesis y redacta secciones académicas en APA o IEEE.', tab: 'hipotesis', en: '#nav-hipotesis, #nav-redactar' },
   { titulo: 'Verifica tus referencias', texto: 'La IA puede inventar citas. Pega tu bibliografía y compruébala en Crossref y arXiv antes de usarla.', tab: 'citas', en: '#ver-texto' },

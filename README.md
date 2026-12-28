@@ -25,7 +25,7 @@ El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a 
 | **Proyectos** | Agrupan conversaciones, citas y archivos, con instrucciones propias; vista en tarjetas o tabla |
 | **Documentos** | Preguntas sobre varios PDF, Word o TXT, citando la fuente |
 | **Deep Search** | Búsqueda con Google Search y síntesis |
-| **Agente** | Estado del arte, vacíos, hipótesis y reporte |
+| **Agente** | Por etapas: planifica, busca (web y arXiv), redacta y verifica las referencias. Tres consultas por informe |
 | **ArXiv** | Búsqueda de artículos y citas |
 | **Hipótesis** y **Redactar** | Hipótesis formales y redacción APA/IEEE |
 | **Citas** | APA 7 e IEEE, verificación en Crossref y arXiv |
@@ -33,7 +33,7 @@ El nombre, el escudo y las imágenes de la Universidad de Pamplona pertenecen a 
 | **Usuarios** | Solo administrador: crear, desactivar y restablecer cuentas |
 
 - **Ayuda:** tutorial paso a paso en la primera visita y preguntas frecuentes en el botón "?".
-- Las respuestas aparecen a medida que llegan. Si Gemini falla o tarda más de 45 segundos, responde Groq, salvo con PDF adjunto, Deep Search, Agente y Web Search, que necesitan Gemini.
+- Las respuestas aparecen a medida que llegan. Si Gemini falla o tarda más de 45 segundos, responde Groq, salvo con PDF adjunto, Deep Search y Web Search, que necesitan Gemini. Si el Agente no puede buscar en la web, sigue con arXiv y lo avisa en el informe.
 - **Proyectos:** sus instrucciones se usan en Chat, Agente, Deep Search, Hipótesis, Redactar y Documentos; sus archivos, en todas esas salvo Deep Search (en Documentos se marcan a mano).
 - **Documentos:** si no caben completos, se envían las partes más relacionadas por significado (vectores de Gemini; si no está disponible, por palabras). Al pulsar una cita se ve el texto. Los PDF escaneados de hasta 30 páginas se transcriben con Gemini.
 - **Exportar:** conversaciones, redacciones y citas a Word.
