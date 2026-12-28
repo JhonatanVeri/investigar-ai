@@ -102,6 +102,18 @@ try {
   await ver('se abre con el teclado', `document.getElementById('msgs-chat').innerText.includes('RESPUESTA SIMULADA')`);
   paso('abrir el historial con el teclado');
 
+  await js(`switchTab('agente');1`);
+  await escribir('#input-agente', 'agentes de investigación');
+  await tecla('#input-agente', 'Enter');
+  await ver('el agente termina y verifica', `document.getElementById('msgs-agente').innerText.includes('1 de 1 referencias')`);
+  if (await js(`document.querySelectorAll('#msgs-agente .agent-step.done').length`) !== 4) throw new Error('El agente no completó sus cuatro etapas');
+  paso('el agente planifica, busca, redacta y verifica');
+
+  await escribir('#input-agente', 'un tema sin web');
+  await tecla('#input-agente', 'Enter');
+  await ver('sigue con arXiv y lo avisa', `[...document.querySelectorAll('#msgs-agente .msg-bubble')].at(-1).innerText.includes('búsqueda web no estuvo disponible') && !ocupado.has('agente')`);
+  paso('el agente sigue sin búsqueda web y lo dice');
+
   await js(`openModal('config');1`);
   await ver('la ventana abre', `!!document.querySelector('.overlay.open')`);
   await tecla('body', 'Escape');
