@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.limite import limitar
@@ -168,3 +168,25 @@ async def verify(data: VerifyRequest):
                 return await _verificar(client, ref)
 
         return await asyncio.gather(*(uno(r) for r in refs))
+
+
+@router.get("/buscar", dependencies=[Depends(limitar("crossref", 20))])
+async def buscar(q: str = Query(min_length=1, max_length=300)):
+    """Trabajos de Crossref sobre un tema, para cuando no hay búsqueda web."""
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                     headers={"User-Agent": "InvestigarAI/1.0"}) as client:
+            r = await client.get("https://api.crossref.org/works",
+                                 params={"query.bibliographic": q, "rows": 6})
+            r.raise_for_status()
+            items = r.json()["message"]["items"]
+    except (httpx.HTTPError, ValueError, KeyError):
+        raise HTTPException(502, "Crossref no respondió") from None
+    trabajos = []
+    for item in items:
+        t = _de_crossref(item)
+        if t["titulo"] and t["url"]:
+            resumen = " ".join(re.sub(r"<[^>]+>", " ", item.get("abstract") or "").split())
+            trabajos.append({"titulo": t["titulo"], "autores": t["autores"], "anio": t["anio"], "uri": t["url"],
+                             "donde": (t["revistas"] or [""])[0], "resumen": resumen[:500]})
+    return trabajos
