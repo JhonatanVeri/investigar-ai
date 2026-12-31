@@ -127,3 +127,6 @@ restoreSession = async function (id) {
 
 try { if (localStorage.getItem('menuPlegado')) document.body.classList.add('menu-plegado'); } catch {}
 switchTab('inicio');
+
+// la animación del menú se activa después de pintar, para que no se mueva al cargar la página
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('menu-listo')));
